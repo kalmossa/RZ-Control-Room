@@ -58,7 +58,7 @@ async def test_the_map_of_the_game_agrees_with_the_score():
         cells = (await client.get(f"/runs/{run['id']}/terrain")).json()
         assert (await client.get("/runs/00000000-0000-0000-0000-000000000000/terrain")).status_code == 404
     assert len(cells) == 200
-    for name in ("majority", "expert", "investigator", "duo", "cascade"):
+    for name in ("majority", "expert", "reader", "investigator", "duo", "cascade"):
         fates = [c["fate"].get(name) for c in cells]
         wanted = run["metrics"][name]
         assert fates.count("fixed") == wanted["fixed"] and fates.count("fooled") == wanted["fooled"]

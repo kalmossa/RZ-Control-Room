@@ -38,7 +38,8 @@ class Runtime:
 @asynccontextmanager
 async def runtime(brain: Brain | None = None) -> AsyncIterator[Runtime]:
     """Assemble modèle, outils MCP et mémoire. Sans modèle réglé, les règles travaillent seules."""
-    if brain is None and settings().investigator_model and settings().contradictor_model:
+    s = settings()
+    if brain is None and (s.reader_model or (s.investigator_model and s.contradictor_model)):
         brain = LiteLLMBrain()
     async with graph.checkpoints() as saver, Client(server) as tools:
         yield Runtime(graph.build(brain, tools, saver), brain is not None)
@@ -220,7 +221,12 @@ async def start_run(kind: str, game: UUID | None) -> UUID:
             await conn.execute(
                 """insert into control.runs (game_id, kind, investigator_model, contradictor_model)
                    values (%s, %s, %s, %s) returning id""",
-                [game, kind, s.investigator_model or "aucun", s.contradictor_model or "aucun"],
+                [
+                    game,
+                    kind,
+                    s.investigator_model or (f"lecteur {s.reader_model}" if s.reader_model else "aucun"),
+                    s.contradictor_model or "aucun",
+                ],
             )
         ).fetchone()
         await conn.commit()
@@ -268,7 +274,8 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
         case = by_bout.get(i["bout_id"])
         mine = [t for t in turns if case and t["case_id"] == case["id"]]
         first = next((t for t in mine if t["agent"] == "investigator"), None)
-        total = float(sum(t["cost_usd"] for t in mine))
+        read = float(sum(t["cost_usd"] for t in mine if t["agent"] == "reader"))
+        total = float(sum(t["cost_usd"] for t in mine)) - read
         answers = case["answers"] if case else {}
         d = dossier.Dossier.model_validate(case["dossier"]) if case else None
         found.append(
@@ -283,7 +290,8 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
                 cost={
                     "investigator": float(first["cost_usd"]) if first else 0.0,
                     "duo": total,
-                    "cascade": 0.0 if d and rules.conclusive(d) else total,
+                    "reader": read,
+                    "cascade": 0.0 if d and rules.conclusive(d) else read + (0.0 if _heard(mine) else total),
                 },
                 trace=first["trace_id"] if first else None,
                 bout_id=i["bout_id"],
@@ -291,6 +299,10 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
             )
         )
     return found
+
+
+def _heard(turns: list[Row]) -> bool:
+    return any(t["agent"] == "reader" and t["content"].get("heard") for t in turns)
 
 
 async def terrain(run_id: UUID) -> list[dict[str, Any]] | None:
@@ -375,7 +387,7 @@ async def _next_plan() -> tuple[dict[str, int], int]:
         ).fetchone()
     if last is None:
         return dict(saboteur.SABOTAGES), 1
-    target = next(n for n in ("cascade", "duo", "expert") if n in last["metrics"])
+    target = next(n for n in ("cascade", "duo", "reader", "expert") if n in last["metrics"])
     kinds = last["metrics"][target]["by_kind"]
     missed = Counter({k: v["n"] - v["ok"] for k, v in kinds.items() if k in last["plan"]})
     return saboteur.adapt(missed, last["plan"]), last["round"] + 1

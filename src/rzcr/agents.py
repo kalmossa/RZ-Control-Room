@@ -64,7 +64,7 @@ async def investigate(
     brain: Brain, tools: Client, bout_id: int, signals: list[str], recall: bool = False
 ) -> tuple[Claim, Step]:
     task = f"Dossier : combat {bout_id}. Motif d'ouverture : {', '.join(signals) or 'contrôle'}."
-    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
+    return await run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
 
 
 async def contradict(
@@ -76,7 +76,7 @@ async def contradict(
         f"erreurs situées dans : {', '.join(claim.wrong_places) or 'aucune'}.\nFaits cités :\n"
         + "\n".join(f"- {e.tool} : {e.fact}" for e in claim.evidence)
     )
-    return await _run(
+    return await run(
         brain, tools, "contradicteur", settings().contradictor_model, CONTRADICTOR, task, Challenge, recall
     )
 
@@ -90,15 +90,23 @@ async def revise(
         + "\n".join(f"- {e.tool} : {e.fact}" for e in challenge.evidence)
         + "\nVérifie ses faits dans les outils. Change d'avis s'il a raison, garde ta conclusion sinon."
     )
-    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
+    return await run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
 
 
-async def _run[T: BaseModel](
-    brain: Brain, tools: Client, name: str, model: str, system: str, task: str, answer: type[T], recall: bool
+async def run[T: BaseModel](
+    brain: Brain,
+    tools: Client | None,
+    name: str,
+    model: str,
+    system: str,
+    task: str,
+    answer: type[T],
+    recall: bool = False,
 ) -> tuple[T, Step]:
     limits = settings()
+    known = (await tools.list_tools()).tools if tools else []
     # Pendant une partie notée, pas de mémoire : le score doit venir de l'enquête, pas d'un souvenir du corrigé.
-    listed = [t for t in (await tools.list_tools()).tools if recall or t.name != "past_decisions"]
+    listed = [t for t in known if recall or t.name != "past_decisions"]
     functions = [_function(t.name, t.description or "", t.input_schema) for t in listed]
     functions.append(_function("submit", "Rend la conclusion et termine.", answer.model_json_schema()))
     messages: list[dict[str, Any]] = [{"role": "system", "content": system}, {"role": "user", "content": task}]
@@ -157,7 +165,9 @@ def _check_evidence(answer: BaseModel, seen: set[str]) -> None:
         raise ValueError(f"preuve tirée d'un outil jamais appelé : {', '.join(sorted(unknown))}. Appelle-le d'abord.")
 
 
-async def _call(tools: Client, name: str, arguments: dict[str, Any]) -> tuple[str, bool]:
+async def _call(tools: Client | None, name: str, arguments: dict[str, Any]) -> tuple[str, bool]:
+    if tools is None:
+        return "Erreur : aucun outil ici, rends ta réponse avec `submit`.", False
     try:
         result = await tools.call_tool(name, arguments)
     except Exception as error:  # nom inventé, arguments refusés : l'agent doit pouvoir se reprendre

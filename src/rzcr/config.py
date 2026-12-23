@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     # N'importe quel modèle connu de LiteLLM : ollama_chat/…, gemini/…, anthropic/…, openai/…
     investigator_model: str = ""
     contradictor_model: str = ""
+    reader_model: str = ""  # lit les messages des visiteurs. Vide : le modèle de l'enquêteur
     llm_rpm: int = 60
     llm_concurrency: int = 4
     llm_timeout: int = 180  # secondes : un modèle local met du temps à se charger

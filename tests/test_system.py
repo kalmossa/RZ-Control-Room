@@ -102,7 +102,7 @@ async def test_same_seed_same_game():
 
 async def test_costs_and_answers_are_kept_for_every_contender():
     cases, _, metrics = await play(Scripted())
-    assert set(cases[0]["answers"]) == {"majority", "expert", "investigator", "duo", "cascade"}
+    assert set(cases[0]["answers"]) == {"majority", "expert", "reader", "investigator", "duo", "cascade"}
     assert 0 < metrics["cascade"]["cost_usd"] < metrics["duo"]["cost_usd"]
     assert metrics["investigator"]["cost_usd"] < metrics["duo"]["cost_usd"]
     assert metrics["failures"] == 0

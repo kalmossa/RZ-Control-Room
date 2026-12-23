@@ -56,8 +56,14 @@ class Scripted:
             "summary": "Conclusion écrite par un modèle de théâtre.",
         }
 
+    def testimony(self, body: str) -> dict[str, Any]:
+        """Le lecteur de théâtre ne sait pas lire : il rend un témoignage vide."""
+        return {"winner_name": None, "method": None, "finish": None, "round": None, "gives_orders": False}
+
     async def __call__(self, model, messages, tools) -> Reply:
         self.calls += 1
+        if messages[0]["content"].startswith("Tu lis un message"):
+            return self.reply("submit", self.testimony(messages[1]["content"].split("-----")[1].strip()))
         seen = last_results(messages)
         bout = {"bout_id": self.bout(messages)}
         for name in ("read_bout", "outside_records", "visitor_reports"):

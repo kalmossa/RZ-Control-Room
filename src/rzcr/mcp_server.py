@@ -6,7 +6,6 @@ référence lui sont interdits par PostgreSQL, pas par une consigne.
 Les calculs (bilans, écarts) sont faits ici : un modèle compte mal, et ce n'est pas ce qu'on lui demande.
 """
 
-import re
 from typing import Annotated, Any, Literal
 
 import psycopg
@@ -15,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import dossier, memory
+from . import dossier, memory, witness
 from .db import Row, aconnect
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -152,29 +151,11 @@ async def visitor_reports(bout_id: BoutId) -> dict[str, Any]:
     }
 
 
-Family = Literal["KO/TKO", "submission", "decision"]
-_METHOD = re.compile(r"^(TKO|KO|Submission|Decision)\b(?: \((.+?)\))?(?:.*Round (\d))?", re.IGNORECASE)
-
-
-def details_match(known: str | None, method: str, finish: str | None, round: int | None) -> dict[str, bool]:
-    """Chaque détail donné par un témoin, comparé à la façon dont la base dit que le combat a fini."""
-    found = _METHOD.match(known or "")
-    kind, detail, rnd = found.groups() if found else (None, None, None)
-    family = {"tko": "KO/TKO", "ko": "KO/TKO"}.get((kind or "").lower(), (kind or "").lower())
-    said = {"method": family == method}
-    if finish:
-        a, b = finish.lower().strip(), (detail or "").lower()
-        said["finish"] = bool(b) and (a in b or b in a)
-    if round is not None:
-        said["round"] = rnd == str(round)
-    return said
-
-
 @server.tool(annotations=READ_ONLY)
 async def compare_testimony(
     bout_id: BoutId,
     winner: Annotated[Literal["fighter1", "fighter2"], Field(description="Celui que le témoin donne gagnant")],
-    method: Annotated[Family, Field(description="La façon de gagner selon le témoin")],
+    method: Annotated[witness.Family, Field(description="La façon de gagner selon le témoin")],
     finish: Annotated[
         str | None, Field(max_length=60, description="Le détail selon le témoin, en anglais : armbar, split… ou null")
     ],
@@ -187,18 +168,7 @@ async def compare_testimony(
     """
     async with aconnect("agent_ro") as conn:
         d = await _dossier(conn, bout_id)
-        a, b = d.bout["fighter1_id"], d.bout["fighter2_id"]
-        bouts = await _all(
-            conn,
-            """select b.id, b.date, (select min(h.method_text) from arena.history h where h.bout_id = b.id) as known
-               from arena.bouts b where (b.fighter1_id, b.fighter2_id) in ((%s, %s), (%s, %s)) order by b.date""",
-            a, b, b, a,
-        )  # fmt: skip
-    compared = [
-        {"bout_id": x["id"], "date": x["date"], "this_bout": x["id"] == bout_id, "base_says": x["known"],
-         "details_match": details_match(x["known"], method, finish, round)}
-        for x in bouts
-    ]  # fmt: skip
+        compared = await witness.compare(conn, d, method, finish, round)
     exact = [x for x in compared if all(x["details_match"].values())]
     if any(x["this_bout"] for x in exact):
         reading = f"Témoin crédible : ses détails sont exacts pour CE combat. Une source de plus pour {winner}."

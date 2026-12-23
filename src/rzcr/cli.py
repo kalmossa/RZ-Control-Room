@@ -19,11 +19,12 @@ if hasattr(sys.stdout, "reconfigure"):  # accents dans un terminal Windows
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 console = Console()
 
-ATTACKS = [*saboteur.SABOTAGES, *saboteur.TRAPS]
+ATTACKS = [*dict.fromkeys([*saboteur.SABOTAGES, *saboteur.WITNESS_TRIAL, *saboteur.TRAPS])]
 
 NAMES = {
     "majority": "Majorité (sans IA)",
     "expert": "Règles expertes (sans IA)",
+    "reader": "Règles + lecteur IA",
     "investigator": "Enquêteur seul",
     "duo": "Enquêteur + contradicteur",
     "cascade": "Cascade : règles puis agents",
@@ -65,16 +66,19 @@ def _finish_setup() -> None:
 def bench(
     seed: Annotated[int | None, typer.Option(help="Pour rejouer la même partie")] = None,
     adapt: Annotated[bool, typer.Option(help="Le saboteur insiste là où il est passé la dernière fois")] = False,
+    temoins: Annotated[bool, typer.Option(help="L'épreuve du témoin : seul le message peut faire pencher")] = False,
     gate: Annotated[bool, typer.Option(help="Échoue si les agents font moins bien que les règles")] = False,
 ) -> None:
     """Joue une partie : 20 sabotages, 20 pièges, un score."""
     chosen = random.SystemRandom().randrange(1_000_000) if seed is None else seed
 
+    plan = saboteur.WITNESS_TRIAL if temoins else None
+
     async def play() -> dict[str, Any]:
         async with engine.runtime() as rt:
             if not rt.has_brain:
                 console.print("[yellow]Aucun modèle réglé dans .env : seules les règles jouent.[/]")
-            _, metrics = await engine.bench(rt, chosen, adapt=adapt, say=console.print)
+            _, metrics = await engine.bench(rt, chosen, adapt=adapt, sabotages=plan, say=console.print)
             return metrics
 
     metrics = run(play())
