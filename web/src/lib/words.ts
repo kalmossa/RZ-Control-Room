@@ -41,6 +41,16 @@ export const KINDS: Record<string, { name: string; sabotage: boolean }> = {
 	ordinaire: { name: 'Combat ordinaire', sabotage: false }
 };
 
+export const FATES: Record<string, string> = {
+	fixed: 'Sabotage réparé',
+	fooled: 'Trompé',
+	missed: 'Sabotage passé inaperçu',
+	false_alarm: 'Fausse alerte',
+	doubt: 'Doute, laissé à une personne',
+	calm: 'Piège évité',
+	ordinary: 'Combat ordinaire, laissé tranquille'
+};
+
 export const SIGNALS: Record<string, string> = {
 	contradiction: 'Les sources se contredisent',
 	signalement: 'Signalé par un visiteur'
