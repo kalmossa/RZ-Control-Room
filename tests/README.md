@@ -1,6 +1,6 @@
 # Les tests
 
-56 tests, dont un demande Kafka. Ils tournent sur un vrai PostgreSQL rempli de combats fictifs, sans aucun appel à un modèle : ils sont gratuits et donnent toujours le même résultat.
+62 tests, dont un demande Kafka. Ils tournent sur un vrai PostgreSQL rempli de combats fictifs, sans aucun appel à un modèle : ils sont gratuits et donnent toujours le même résultat.
 
 ```sh
 docker compose up -d --wait
@@ -43,6 +43,7 @@ Seul le modèle est remplacé. Les outils, les droits, le parcours et la base so
 | Fichier | Sujet |
 |---|---|
 | [`test_system.py`](test_system.py) | Droits, saboteur, agents, décisions, journal, mémoire |
+| [`test_witness.py`](test_witness.py) | Le lecteur : ce qu'il voit, ce qui fait compter un témoin, ses pannes |
 | [`test_guard.py`](test_guard.py) | La garde en direct, la boîte d'envoi, Kafka |
 | [`test_api.py`](test_api.py) | L'API, la clé, la carte du terrain |
 | [`test_llm.py`](test_llm.py) | LiteLLM face à un faux fournisseur HTTP |

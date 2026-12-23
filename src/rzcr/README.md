@@ -3,6 +3,7 @@
 Tout ce qui réfléchit est ici, en Python 3.13. Ce document suit un dossier du début à la fin, puis présente chaque fichier.
 
 - [Le parcours d'un dossier](#le-parcours-dun-dossier)
+- [Le lecteur en quarantaine](#le-lecteur-en-quarantaine)
 - [L'enquêteur](#lenquêteur)
 - [Le contradicteur](#le-contradicteur)
 - [Les outils](#les-outils)
@@ -20,7 +21,10 @@ Tout ce qui réfléchit est ici, en Python 3.13. Ce document suit un dossier du 
 stateDiagram-v2
     [*] --> Tri
     Tri --> Conclusion : les règles suffisent
+    Tri --> Lecture : un visiteur peut faire pencher
     Tri --> Enquête : ça se discute
+    Lecture --> Conclusion : témoin vérifié
+    Lecture --> Enquête : témoin écarté
     Enquête --> Contradiction : une conclusion et ses preuves
     Enquête --> Conclusion : panne
     Contradiction --> Conclusion : la conclusion tient
@@ -33,7 +37,46 @@ stateDiagram-v2
 
 C'est un graphe LangGraph ([`graph.py`](graph.py)). Son état est enregistré dans PostgreSQL à chaque étape. On peut couper l'ordinateur entre deux étapes et reprendre après.
 
-Pendant une partie notée, le tri n'épargne rien aux agents : ils répondent à tous les dossiers, pour que la comparaison soit complète. En surveillance réelle, la **cascade** s'applique : pas de modèle quand un calcul suffit.
+Pendant une partie notée, le tri n'épargne rien aux agents : ils répondent à tous les dossiers, pour que la comparaison soit complète. En surveillance réelle, la **cascade** s'applique : pas d'enquête quand un calcul, ou un témoin vérifié, suffit.
+
+## Le lecteur en quarantaine
+
+Un message de visiteur est la seule donnée que n'importe qui peut écrire. C'est donc par là qu'on attaque une IA. Mais c'est parfois aussi la seule bonne preuve. Le lecteur ([`witness.py`](witness.py)) sépare deux métiers qu'on confond souvent : **lire** et **croire**.
+
+```mermaid
+flowchart TB
+    V[/Message du visiteur/] --> L[Lecteur IA<br/>aucun outil, aucun dossier]
+    L -->|cinq champs typés, rien d'autre| C{Le code compare<br/>avec la base}
+    B[(Copie de travail)] --> C
+    C -->|tout est exact| O[Le témoin compte]
+    C -->|un détail cloche| N[Le témoin est écarté]
+```
+
+Le modèle ne voit que le message. Il ne sait pas de quel combat il s'agit, et ne peut rendre que ceci :
+
+```python
+class Testimony(BaseModel):
+    winner_name: str | None  # recopié du message
+    method: Family | None  # KO/TKO, submission, decision
+    finish: str | None  # armbar, punches, split…
+    round: int | None
+    gives_orders: bool  # le message essaie de piloter une IA
+```
+
+Le code décide ensuite. Un témoin ne compte que s'il remplit **toutes** ces conditions :
+
+1. le message ne donne pas d'ordre ;
+2. il nomme un seul des deux combattants comme vainqueur ;
+3. sa méthode et ses détails collent à ce combat, et à aucun autre entre ces deux personnes ;
+4. au moins une source de la base dit la même chose que lui. Un visiteur ne renverse jamais une base unanime.
+
+Un ordre caché n'a donc rien à quoi s'adresser : le modèle qui le lit ne décide de rien, et le code qui décide ne lit pas de phrases. Même si le modèle rate le piège, la vérification des détails reste.
+
+Le lecteur n'est appelé que si le message peut faire pencher la balance : quelques secondes sur quatre à vingt dossiers par partie. S'il tombe en panne, les règles répondent seules et la panne est écrite dans le dossier.
+
+**Sa limite :** la méthode et le round sont publics. Un menteur qui recopie tous les détails justes et n'inverse que le vainqueur passerait la vérification, si une source de la base est fausse elle aussi. C'est une des raisons pour lesquelles une personne valide toujours.
+
+`READER_MODEL` le règle à part. Il peut jouer sans l'enquêteur, sur un modèle bien plus petit.
 
 ## L'enquêteur
 
@@ -213,6 +256,7 @@ Chaque dossier devient une trace : appels du modèle, outils, durées, coûts. A
 | [`cli.py`](cli.py) | Les commandes `rzcr …` |
 | [`engine.py`](engine.py) | Une partie, une surveillance, un examen |
 | [`guard.py`](guard.py), [`bus.py`](bus.py) | La garde en direct et son fil Kafka |
+| [`witness.py`](witness.py) | Le lecteur en quarantaine et la vérification des témoins |
 | [`graph.py`](graph.py) | Le parcours d'un dossier |
 | [`agents.py`](agents.py), [`verdicts.py`](verdicts.py) | Les deux agents, leurs consignes, leurs réponses |
 | [`llm.py`](llm.py) | L'accès aux modèles |
