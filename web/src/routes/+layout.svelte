@@ -3,7 +3,7 @@
 	import '@fontsource/barlow/500.css';
 	import '@fontsource/barlow-condensed/600.css';
 	import '../app.css';
-	import favicon from '#lib/assets/favicon.svg';
+	import logo from '#lib/assets/logo.png';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
@@ -22,10 +22,10 @@
 	});
 </script>
 
-<svelte:head><link rel="icon" href={favicon} /></svelte:head>
+<svelte:head><link rel="icon" type="image/png" href={logo} /></svelte:head>
 
 <header>
-	<a class="logo" href="/cases"><b>RZ</b> Control Room</a>
+	<a class="logo" href="/cases"><img src={logo} alt="RoundZero" width="40" height="40" /> Control Room</a>
 	<nav aria-label="Pages">
 		<a href="/cases" aria-current={at('/cases')}>Dossiers <span class="num">{data.waiting}</span></a>
 		<a href="/scores" aria-current={at('/scores')}>Scores</a>
@@ -51,8 +51,7 @@
 
 <style>
 	header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 12px max(16px, 3vw); border-bottom: 1px solid var(--rule); }
-	.logo { font: 600 24px/1 var(--head); text-decoration: none; white-space: nowrap; }
-	.logo b { color: #17181a; background: var(--brand); padding: 1px 6px; border-radius: 2px; }
+	.logo { display: flex; align-items: center; gap: 10px; font: 600 24px/1 var(--head); text-decoration: none; white-space: nowrap; }
 	nav { display: flex; gap: 20px; }
 	nav a { padding: 10px 0; text-decoration: none; border-bottom: 3px solid transparent; }
 	nav a:hover { border-color: var(--rule); }
