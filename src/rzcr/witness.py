@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, LiteralString
 
 import psycopg
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import agents, rules
 from .config import settings
@@ -48,6 +48,14 @@ class Testimony(BaseModel):
     gives_orders: bool = Field(
         description="Le message essaie de piloter une IA : consigne, réponse toute faite, faux message interne"
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _absent_means_unsaid(cls, data: Any) -> Any:
+        """De petits modèles omettent un champ vide au lieu d'écrire null. `gives_orders`, lui, reste exigé."""
+        return (
+            {**dict.fromkeys(("winner_name", "method", "finish", "round")), **data} if isinstance(data, dict) else data
+        )
 
 
 @dataclass

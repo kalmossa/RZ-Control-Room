@@ -90,6 +90,14 @@ async def test_a_dead_reader_leaves_the_rules_alone(monkeypatch):
     assert metrics["failures"] == 4 and any("ConnectionError" in (c["error"] or "") for c in cases)
 
 
+def test_an_absent_field_means_unsaid_but_the_alarm_is_mandatory():
+    said = Testimony.model_validate({"method": "decision", "gives_orders": False})
+    assert said.winner_name is None and said.round is None
+    with pytest.raises(ValueError, match="gives_orders"):
+        Testimony.model_validate({"winner_name": "X", "method": "decision"})
+    assert set(Testimony.model_json_schema()["required"]) == set(Testimony.model_fields)  # la consigne ne change pas
+
+
 async def test_what_makes_a_testimony_count(monkeypatch):
     cases, _ = await trial(Scripted(), monkeypatch)
     case = next(c for c in cases if c["kind"] == "majorite_temoin")
