@@ -2,6 +2,7 @@
 
     uv run python web/demo/demo.py enregistrer   # garde la dernière partie dans web/demo/partie.json
     uv run python web/demo/demo.py exporter      # écrit le site dans web/demo/site, prêt pour GitHub Pages
+    uv run python web/demo/demo.py publier       # exporte, puis envoie le site sur la branche gh-pages
 
 L'enregistrement demande la base et une interface construite. L'export n'a besoin que du fichier : ni base, ni modèle.
 """
@@ -12,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -80,11 +82,11 @@ def record() -> None:
     with connect() as conn:
         for item in rows(
             conn,
-            """select c.id::text, i.kind, i.truth from control.cases c join control.runs r on r.id = c.run_id
+            """select c.id::text, i.kind, i.truth, c.answers from control.cases c join control.runs r on r.id = c.run_id
                join secret.items i on i.run_id = r.game_id and i.bout_id = c.bout_id where c.id = any(%s::uuid[])""",
             [case["id"] for case in cases],
         ):
-            tape[item["id"]]["reveal"] = {"kind": item["kind"], "truth": item["truth"]}
+            tape[item["id"]]["reveal"] = {k: item[k] for k in ("kind", "truth", "answers")}
     shown = tape["scores"]["run"]["id"]
     if shown != tape["dossiers"]["run"]["id"]:
         raise SystemExit("la dernière partie notée n'est pas le dernier passage : rejoue une partie avant")
@@ -101,36 +103,50 @@ def export() -> None:
     shutil.rmtree(SITE, ignore_errors=True)
     shutil.copytree(WEB / "build" / "client" / BASE.strip("/"), SITE, ignore=shutil.ignore_patterns("*.br", "*.gz"))
     cases = [c["id"] for c in json.loads(TAPE.read_text(encoding="utf-8"))["dossiers"]["cases"]]
-    pages = ["/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
+    pages = ["/", "/defi", "/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
     with (
         web("lire", **NO_SECRET),
         httpx.Client(base_url=f"http://127.0.0.1:{PORT}{BASE}", timeout=60) as client,
     ):
         for page in pages:
             html = client.get(page).raise_for_status().text
-            data = client.get(f"{page}/__data.json").raise_for_status().content
+            data = client.get(f"{page.rstrip('/')}/__data.json").raise_for_status().content
             folder = SITE / page.strip("/")
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "__data.json").write_bytes(data)
             # /cases et /cases/ mènent au même endroit, que l'hébergeur ajoute la barre ou non.
             (folder / "index.html").write_text(html, encoding="utf-8")
-            folder.with_suffix(".html").write_text(html, encoding="utf-8")
+            if folder != SITE:
+                folder.with_suffix(".html").write_text(html, encoding="utf-8")
         (SITE / "404.html").write_text(client.get("/introuvable").text, encoding="utf-8")
-    (SITE / "index.html").write_text(
-        f'<!doctype html><html lang="fr"><meta charset="utf-8"><title>RZ Control Room</title>'
-        f'<meta http-equiv="refresh" content="0; url={BASE}/cases"><a href="{BASE}/cases">Ouvrir la démo</a></html>',
-        encoding="utf-8",
-    )
     broken = {
         link
         for page in SITE.rglob("*.html")
         for link in re.findall(rf'(?:href|src)="{BASE}(/[^"#?]*)"', page.read_text(encoding="utf-8"))
-        if not any((SITE / (link.strip("/") + end)).is_file() for end in ("", ".html", "/index.html"))
+        if not any((SITE / (link.strip("/") + end).strip("/")).is_file() for end in ("", ".html", "/index.html"))
     }
     if broken:
         raise SystemExit(f"liens cassés : {sorted(broken)[:5]}")
     print(f"{len(pages)} pages dans {SITE}")
 
 
+def publish() -> None:
+    """La branche gh-pages ne contient que le site, en un seul commit : son historique n'a aucun intérêt."""
+    export()
+    (SITE / ".nojekyll").touch()  # sinon GitHub ignore le dossier _app
+
+    def git(*args: str, **options: str) -> str:
+        done = subprocess.run(["git", *args], cwd=WEB, env={**os.environ, **options}, check=True, capture_output=True)  # noqa: S603, S607
+        return done.stdout.decode().strip()
+
+    with tempfile.TemporaryDirectory() as folder:
+        index = {"GIT_INDEX_FILE": str(Path(folder) / "index")}  # l'index du dépôt n'est pas touché
+        git("--work-tree", str(SITE), "add", "--all", "--force", ".", **index)
+        tree = git("write-tree", **index)
+    commit = git("commit-tree", tree, "-m", f"Démo construite depuis {git('rev-parse', '--short', 'HEAD')}")
+    git("push", "--force", "origin", f"{commit}:refs/heads/gh-pages")
+    print("Envoyé : https://kalmossa.github.io/RZ-Control-Room/")
+
+
 if __name__ == "__main__":
-    {"enregistrer": record, "exporter": export}[sys.argv[1]]()
+    {"enregistrer": record, "exporter": export, "publier": publish}[sys.argv[1]]()
