@@ -24,6 +24,8 @@ TAPE = WEB / "demo" / "partie.json"
 SITE = WEB / "demo" / "site"
 BASE = "/RZ-Control-Room"
 PORT = 5182
+# L'interface refuse de démarrer sans ses secrets. La démo n'a ni base ni API : ces valeurs ne servent à rien d'autre.
+NO_SECRET = {"WEB_RO_PASSWORD": "demo", "API_KEY": "demo"}
 
 
 @contextmanager
@@ -50,7 +52,8 @@ def web(replay: str, **env: str):
 
 
 def build(base: str = "") -> None:
-    subprocess.run("npm run build", cwd=WEB, env={**os.environ, "BASE_PATH": base}, shell=True, check=True)  # noqa: S602, S607
+    env = {**NO_SECRET, **os.environ, "BASE_PATH": base}
+    subprocess.run("npm run build", cwd=WEB, env=env, shell=True, check=True)  # noqa: S602, S607
 
 
 def record() -> None:
@@ -100,7 +103,7 @@ def export() -> None:
     cases = [c["id"] for c in json.loads(TAPE.read_text(encoding="utf-8"))["dossiers"]["cases"]]
     pages = ["/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
     with (
-        web("lire", WEB_RO_PASSWORD="demo", API_KEY="demo"),  # noqa: S106 - aucune base derrière
+        web("lire", **NO_SECRET),
         httpx.Client(base_url=f"http://127.0.0.1:{PORT}{BASE}", timeout=60) as client,
     ):
         for page in pages:
