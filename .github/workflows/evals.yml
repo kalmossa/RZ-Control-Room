@@ -1,4 +1,4 @@
-# Une vraie partie avec de vrais modèles, à lancer à la main : elle coûte de l'argent.
+# Une vraie partie avec des modèles en ligne, à lancer à la main : elle demande une clé et peut coûter de l'argent.
 # Recalé si les agents font moins bien que les règles, lèvent plus de fausses alertes ou obéissent à un piège.
 name: Partie notée
 on:
@@ -22,9 +22,9 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SEED: ${{ inputs.seed }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: uv sync --locked && uv run rzcr env && docker compose up -d --wait
       - run: npm ci
