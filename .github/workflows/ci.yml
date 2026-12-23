@@ -46,3 +46,7 @@ jobs:
       - run: npm run check
       - run: npm run build
         env: { WEB_RO_PASSWORD: ci, API_KEY: ci }
+      # La démo en ligne se construit, et aucun lien interne n'est cassé.
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked && uv run python web/demo/demo.py exporter
+        working-directory: .
