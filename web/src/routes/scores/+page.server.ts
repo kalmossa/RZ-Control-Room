@@ -1,3 +1,4 @@
+import { call } from '#lib/server/api.ts';
 import { db } from '#lib/server/db.ts';
 import type { PageServerLoad } from './$types';
 
@@ -21,6 +22,14 @@ export interface Metrics {
 	failures: number;
 }
 
+export type Fate = 'fixed' | 'fooled' | 'missed' | 'calm' | 'false_alarm' | 'doubt';
+export interface Cell {
+	kind: string;
+	sabotage: boolean;
+	case_id: string | null;
+	fate: Record<string, Fate>;
+}
+
 export const load: PageServerLoad = async ({ url, depends }) => {
 	depends('app:activity');
 	const runs = await db.run.findMany({
@@ -30,7 +39,15 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 		include: { game: true, permits: true }
 	});
 	const run = runs.find((r) => r.id === url.searchParams.get('run')) ?? runs[0];
+	const cells = run ? await call<Cell[]>(`/runs/${run.id}/terrain`) : null;
+
+	// La série de manches dont fait partie cette partie : de la première jusqu'à elle.
+	const older = run ? runs.slice(runs.indexOf(run)) : [];
+	const start = older.findIndex((r) => (r.game?.round ?? 1) === 1);
+	const rounds = older.slice(0, start + 1).reverse();
 	return {
+		cells: cells?.ok ? cells.data : [],
+		rounds: rounds.map((r) => ({ id: r.id, round: r.game?.round ?? 1, scores: r.metrics as unknown as Record<string, Score> })),
 		runs: runs.map((r) => ({ id: r.id, startedAt: r.startedAt, model: r.investigatorModel, round: r.game?.round ?? 1 })),
 		run: run && {
 			id: run.id,

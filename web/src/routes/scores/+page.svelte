@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import Rounds from '#lib/Rounds.svelte';
+	import Terrain from '#lib/Terrain.svelte';
 	import { CONTENDERS, KINDS, dollars, moment, percent } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -84,6 +86,21 @@
 		</section>
 	{/if}
 
+	{#if data.cells.length}
+		<section>
+			<h2>Le terrain, combat par combat</h2>
+			<p class="lead gap">Le saboteur a caché ses coups parmi {data.cells.length} combats. Chaque carré est un combat, à sa place dans la partie.</p>
+			<Terrain cells={data.cells} />
+		</section>
+	{/if}
+
+	<section>
+		<h2>Quand le saboteur apprend</h2>
+		<p class="lead gap">À chaque revanche, il abandonne les attaques qui ratent et insiste sur celles qui passent.</p>
+		{#if data.rounds.length > 1}<Rounds rounds={data.rounds} />{/if}
+		<form method="POST" action="/cases?/work"><button class="button" name="kind" value="rematch">Lancer une revanche</button></form>
+	</section>
+
 	<section>
 		<h2>Attaque par attaque</h2>
 		<div class="wide">
@@ -108,6 +125,8 @@
 <style>
 	h1 { max-width: 24ch; }
 	.lead { margin-top: 12px; max-width: 74ch; }
+	.gap { margin: 0 0 18px; }
+	form { margin-top: 18px; }
 	.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 	select { min-height: 44px; padding: 0 10px; max-width: 100%; background: var(--ground); border: 1px solid var(--soft); border-radius: 3px; }
 	.error { margin-top: 14px; max-width: 74ch; }
