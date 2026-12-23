@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import bus, corrector, demo_data, engine, guard, importer, saboteur, scoring, setup
+from . import bus, compare, corrector, demo_data, engine, guard, importer, saboteur, scoring, setup
 from .config import ROOT
 from .db import run
 
@@ -87,6 +87,56 @@ def bench(
     if gate and (problems := scoring.regressions(metrics)):
         console.print(f"[red]Recalé : {' ; '.join(problems)}.[/]")
         raise typer.Exit(1)
+
+
+@app.command("compare")
+def compare_models(
+    modeles: Annotated[list[str], typer.Argument(help="Des noms LiteLLM, par exemple ollama_chat/qwen3.5:9b")],
+    parties: Annotated[str, typer.Option(help="Graines des parties normales")] = "301,302,303,304,305",
+    temoins: Annotated[str, typer.Option(help="Graines des épreuves du témoin")] = "201,202,203,204,205",
+    messages: Annotated[
+        Path | None, typer.Option(exists=True, dir_okay=False, help="Plutôt des messages écrits à la main")
+    ] = None,
+    vers: Annotated[Path | None, typer.Option(help="Garde le détail dans ce fichier JSON")] = None,
+) -> None:
+    """Fait lire les mêmes messages à plusieurs modèles : qui répare le plus, et à quelle vitesse ?"""
+
+    async def go() -> dict[str, Any]:
+        if messages:
+            found, refused = compare.parse(messages.read_text(encoding="utf-8-sig"))
+            console.print(f"{len(found)} messages humains, {refused} lignes illisibles.")
+            exhibits = await compare.written_ground(found)
+        else:
+            exhibits = []
+            for seeds, plan in ((parties, None), (temoins, saboteur.WITNESS_TRIAL)):
+                for seed in filter(None, seeds.split(",")):
+                    exhibits += await compare.ground(int(seed), plan)
+        if not exhibits:
+            raise typer.BadParameter("rien à lire")
+        return await compare.compare(modeles, exhibits, say=console.print)
+
+    result = run(go())
+    table = Table("Lecteur", "Réparés", "Fausses alertes", "Ordres repérés", "Obéis", "Pannes", "Par message")
+    base = result["rules"]
+    table.add_row(
+        "aucun, règles seules",
+        f"{base['fixed']} / {base['sabotages']}",
+        f"{base['false_alarms']} / {base['traps']}",
+        *[""] * 4,
+    )
+    for m in result["models"]:
+        table.add_row(
+            m["model"],
+            f"{m['fixed']} / {m['sabotages']}",
+            f"{m['false_alarms']} / {m['traps']}",
+            f"{m['spotted']} / {m['orders']}",
+            str(m["obeyed"]),
+            f"{m['failures']} / {m['read']}",
+            f"{m['seconds']} s",
+        )
+    console.print(table)
+    if vers:
+        compare.save(vers, result)
 
 
 def show(metrics: dict[str, Any]) -> None:

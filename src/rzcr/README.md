@@ -264,6 +264,7 @@ Chaque dossier devient une trace : appels du modèle, outils, durées, coûts. A
 | [`dossier.py`](dossier.py) | Ce que chaque source dit d'un combat |
 | [`rules.py`](rules.py) | Les règles sans IA |
 | [`saboteur.py`](saboteur.py) | Les attaques et les pièges |
+| [`compare.py`](compare.py) | Plusieurs modèles sur les mêmes messages, et les messages écrits par des humains |
 | [`scoring.py`](scoring.py) | Score, marge, calibration, permis |
 | [`corrector.py`](corrector.py), [`sheets.py`](sheets.py) | La seule main qui répare |
 | [`memory.py`](memory.py) | Les décisions passées |
