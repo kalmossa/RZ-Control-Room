@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     max_tool_steps: int = 8
     max_case_usd: float = 0.10
 
+    kafka_url: str = "127.0.0.1:9095"
+    kafka_topic: str = "rz.changes"
+
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_base_url: str = "http://127.0.0.1:3000"
