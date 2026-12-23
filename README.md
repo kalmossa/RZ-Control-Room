@@ -90,7 +90,7 @@ Les règles, sans agent, ont aussi joué sur la vraie base anonymisée (63 000 c
 ## Comment ça marche
 
 ```mermaid
-flowchart LR
+flowchart TB
     S[Saboteur] -- abîme --> A[(Copie de travail)]
     A --> R{Règles sans IA}
     R -- un calcul suffit --> H
@@ -132,7 +132,7 @@ La personne voit chaque ligne qui va changer, puis décide et dit pourquoi.
 Relire toute la base pour trouver une erreur est lent. La garde réagit au changement lui-même :
 
 ```mermaid
-flowchart LR
+flowchart TB
     W[Un résultat change] --> T[(Boîte d'envoi<br/>même transaction)]
     T --> K[[Kafka]]
     K --> G[Garde]
