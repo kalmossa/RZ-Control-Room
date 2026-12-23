@@ -9,6 +9,7 @@ Un poste de décision : les agents proposent, une personne tranche. SvelteKit 3,
 - [Les scores](#les-scores)
 - [La garde en direct](#la-garde-en-direct)
 - [Le journal](#le-journal)
+- [La démo](#la-démo)
 - [Lire par Prisma, agir par l'API](#lire-par-prisma-agir-par-lapi)
 - [Lancer l'interface](#lancer-linterface)
 
@@ -46,7 +47,7 @@ Le corrigé du saboteur n'apparaît qu'une fois le dossier refermé.
 
 ## Les scores
 
-![Les cinq concurrents sur le même terrain](../docs/scores.png)
+![Les six concurrents sur le même terrain](../docs/scores.png)
 
 Le titre donne le verdict : combien de sabotages réparés, et si les agents font mieux que les règles sans IA.
 
@@ -69,6 +70,28 @@ Quand `rzcr guard` tourne, l'en-tête l'indique et la liste se met à jour seule
 ![Le journal des décisions](../docs/journal.png)
 
 Qui, quand, quoi, pourquoi, et l'empreinte de chaque ligne. La page relit toute la chaîne à l'affichage et dit si une décision a été retouchée.
+
+## La démo
+
+![Un dossier jugé dans la démo, puis le score des agents](../docs/demo.gif)
+
+La démo montre une vraie partie, sans base, sans API et sans modèle derrière. Elle tient en pages fixes, donc elle est gratuite à héberger et ne peut rien casser.
+
+```mermaid
+flowchart LR
+    P[Une partie jouée] -->|enregistrer| J[partie.json]
+    J -->|exporter| H[Pages fixes]
+    H --> G[GitHub Pages]
+```
+
+```sh
+uv run python web/demo/demo.py enregistrer   # garde la dernière partie jouée
+uv run python web/demo/demo.py exporter      # écrit web/demo/site
+```
+
+Ce sont les mêmes écrans que l'application : [`replay.ts`](src/lib/server/replay.ts) remplace seulement la lecture de la base par celle du fichier. Une différence : le corrigé du saboteur voyage avec la page, pour que le visiteur le découvre après avoir répondu.
+
+L'export suit tous les liens internes et échoue si l'un d'eux est cassé.
 
 ## Lire par Prisma, agir par l'API
 
@@ -107,6 +130,8 @@ Puis http://localhost:5180. Les réglages viennent du `.env` à la racine, cré�
 | `src/lib/Terrain.svelte` | La carte d'une partie |
 | `src/lib/Rounds.svelte` | Les manches contre un saboteur qui apprend |
 | `src/lib/Changes.svelte` | Ce qu'une correction va changer |
+| `src/lib/server/replay.ts` | La démo : lire une partie enregistrée |
+| `demo/demo.py` | Enregistrer une partie, l'exporter en pages fixes |
 | `src/lib/words.ts` | Tous les mots affichés |
 
 Le thème suit celui de l'appareil, clair ou sombre, et l'interface marche au téléphone.

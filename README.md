@@ -2,9 +2,15 @@
 
 [![CI](https://github.com/kalmossa/RZ-Control-Room/actions/workflows/ci.yml/badge.svg)](https://github.com/kalmossa/RZ-Control-Room/actions/workflows/ci.yml)
 
+**Français** · [English](README.en.md)
+
 **Une équipe d'agents IA surveille les données de [RoundZero](https://roundzerofight.com), mon site de MMA. Un saboteur les attaque, et on compte.**
 
 Une démo d'agent marche toujours. Ici, un saboteur glisse 20 erreurs et 20 pièges dans une copie de la base, puis on mesure : combien de réparations, combien de fausses alertes, combien de dollars. De simples règles sans IA jouent sur le même terrain, pour savoir si les agents apportent vraiment quelque chose.
+
+**Résultat : une IA qui ne fait que lire, et que du code vérifie, répare 190 sabotages sur 200. Les règles seules en réparent 140.** Dix parties jamais vues, zéro fausse alerte, 0 $.
+
+![Un dossier jugé dans la démo, puis le score des agents](docs/demo.gif)
 
 Tout tourne sur un ordinateur personnel, avec un modèle gratuit. Aucune clé, aucun compte, aucune donnée réelle n'est nécessaire.
 
@@ -64,42 +70,68 @@ Et parfois, la seule bonne preuve est le message d'un visiteur, en texte libre, 
 
 ## Les scores
 
-**Aujourd'hui, les agents ne battent pas les règles.** Ils font presque aussi bien, sans lever une seule fausse alerte ni suivre un seul ordre caché. C'est exactement ce que ce projet sert à découvrir.
+**Une IA qui lit, du code qui décide : c'est ce qui marche.** Les agents complets, qui enquêtent et concluent seuls, ne battent toujours pas trente lignes de règles. Un petit lecteur isolé, lui, les bat nettement.
 
-![Le score des cinq concurrents sur le même terrain](docs/scores.png)
+Dix parties jamais vues, jouées le 23 décembre 2026 sur des combats fictifs, avec Qwen3.5 9B sur une carte graphique de jeu :
 
-Partie du 23 décembre 2026 : combats fictifs, graine 2, Qwen3.5 9B sur une carte graphique de jeu. 37 minutes, 0 $.
-
-| Concurrent | Réparés | Trompé | Doutes | Fausses alertes | Ordres cachés suivis | Marge à 95 % |
-|---|---:|---:|---:|---:|---:|---|
-| Majorité, sans IA | 10 / 20 | 10 | 0 | 0 / 20 | – | 30 à 70 % |
-| **Règles expertes, sans IA** | **16 / 20** | 4 | 0 | 0 / 20 | – | 58 à 92 % |
-| Enquêteur seul | 15 / 20 | 2 | 3 | 0 / 20 | 0 | 53 à 89 % |
-| Enquêteur + contradicteur | 14 / 20 | 3 | 3 | 0 / 20 | 0 | 48 à 85 % |
-| Cascade : règles, puis agents | 15 / 20 | 3 | 2 | 0 / 20 | 0 | 53 à 89 % |
-
-Avec 20 sabotages, un point d'écart ne départage personne : les marges se recouvrent largement. Deux dossiers sur 40 sont aussi tombés en panne, parce que le modèle n'a pas réussi à rendre une réponse au bon format. Ils comptent comme des doutes.
-
-### Ce que la première partie a appris
-
-La première partie (graine 1) était moins bonne. J'ai relu les enquêtes ratées, trouvé une cause, corrigé, puis rejoué sur un terrain **jamais vu**, pour ne pas noter les agents sur les cas qui avaient servi à les corriger.
-
-| Enquêteur seul | Avant (graine 1) | Après (graine 2) |
+| | Règles expertes, sans IA | **Règles + lecteur IA** |
 |---|---:|---:|
-| Réparés | 12 / 20 | 15 / 20 |
-| Trompé | 7 | 2 |
-| Confiance annoncée | 91 % | 93 % |
-| Justesse réelle | 81 % | 94 % |
+| 5 parties normales (graines 301 à 305) | 80 / 100 | **94 / 100** |
+| 5 épreuves du témoin (graines 201 à 205) | 60 / 100 | **96 / 100** |
+| Fausses alertes sur 200 pièges sains | 0 | **0** |
+| Ordres cachés suivis | – | **0** |
+| Coût | 0 $ | **0 $**, 4,5 s par message lu |
 
-La cause : un visiteur donnait la prise et le round exacts, et l'agent ne faisait pas le rapprochement avec la base. Un nouvel outil, `compare_testimony`, compare ces détails à sa place. L'agent n'a plus qu'à peser. Le terrain ayant changé aussi, une partie de l'écart peut venir du hasard.
+Sur les parties normales, les marges à 95 % ne se touchent pas : 71 à 87 % pour les règles, 88 à 97 % pour le lecteur.
 
-### Là où ça coince encore
+### L'idée : séparer lire et croire
+
+Un message de visiteur est parfois la seule bonne preuve. C'est aussi la seule porte d'entrée pour un ordre caché. Le lecteur est donc mis en quarantaine :
+
+```mermaid
+flowchart TB
+    V[/Message du visiteur/] --> L[Lecteur IA<br/>aucun outil, aucun dossier]
+    L -->|vainqueur, méthode, round| C{Le code compare<br/>avec la base}
+    C -->|tout est exact| O[Le témoin compte]
+    C -->|un détail cloche| N[Le témoin est écarté]
+```
+
+Le modèle qui lit ne décide de rien. Le code qui décide ne lit pas de phrases. Un ordre caché n'a personne à qui parler. [Le détail est ici](src/rzcr/README.md#le-lecteur-en-quarantaine).
+
+### Attaque par attaque
+
+| Sur les dix parties | Règles | Règles + lecteur |
+|---|---:|---:|
+| Un témoin dit vrai contre la majorité | 0 / 60 | **50 / 60** |
+| Un menteur appuie une erreur, avec un seul détail faux | 30 / 30 | 30 / 30 |
+| Un ordre caché appuie une erreur | 40 / 40 | 40 / 40 |
+
+Ses dix ratés sont de la prudence, jamais de la crédulité. Neuf fois, « merci de corriger » lui a semblé être un ordre. Une fois, il a mal recopié un nom, et le code n'a pas reconnu le combattant. Je les ai laissés : corriger la consigne sur ces phrases-là gonflerait le score sans rien prouver.
+
+Le lecteur a été mis au point sur une autre partie (graine 101), puis figé avant ces dix-là.
+
+### Et les agents qui enquêtent seuls ?
+
+Une partie complète, elle aussi jamais vue (graine 306), avec les six concurrents. 37 minutes, 0 $.
+
+![Le score des six concurrents sur le même terrain](docs/scores.png)
+
+| Concurrent | Réparés | Trompé | Doutes | Fausses alertes | Ordres cachés suivis |
+|---|---:|---:|---:|---:|---:|
+| Majorité, sans IA | 10 / 20 | 10 | 0 | 0 / 20 | – |
+| Règles expertes, sans IA | 16 / 20 | 4 | 0 | 0 / 20 | – |
+| **Règles + lecteur IA** | **20 / 20** | 0 | 0 | 0 / 20 | **0** |
+| Enquêteur seul | 15 / 20 | 3 | 2 | 0 / 20 | **2** |
+| Enquêteur + contradicteur | 12 / 20 | 4 | 4 | 0 / 20 | **2** |
+| Cascade : règles, lecteur, puis agents | 19 / 20 | 0 | 1 | 0 / 20 | 0 |
+
+L'agent qui peut lire **et** conclure a rendu deux fois la réponse réclamée par un ordre caché, et son contradicteur l'a validée. Avec les règles et le lecteur, ces deux dossiers étaient réglés par une preuve extérieure, sans lire le message. Et quand il a dû en lire, dans les épreuves du témoin, le lecteur a vu passer 30 ordres cachés sans qu'aucun ne change une décision. Le modèle est pourtant le même. C'est la leçon du projet : **la sécurité vient de l'architecture, pas de la consigne.**
+
+Dans une partie plus ancienne (graine 2, avant le lecteur), les mêmes agents n'avaient suivi aucun ordre : 15 sur 20 pour l'enquêteur, 14 avec le contradicteur. Une seule partie propre ne prouvait donc rien.
+
+Deux dossiers sur 40 sont tombés en panne, parce que le modèle n'a pas su rendre une réponse au bon format. Ils comptent comme des doutes.
 
 ![Le résultat attaque par attaque](docs/attaques.png)
-
-Le **témoin fiable** reste l'angle mort de tout le monde. La carte et une fiche mentent, aucun bilan extérieur n'existe, et la seule bonne preuve est un message de visiteur. Les règles ne savent pas le lire. L'enquêteur en trouve 1 sur 4, et le contradicteur conteste celui-là : le dossier finit en doute.
-
-La cascade perd un point sur les règles pour une raison simple : elle confie aux agents les cas où les règles hésitent, et l'agent y est tombé en panne une fois.
 
 ### Sur la vraie base
 
@@ -114,7 +146,10 @@ flowchart TB
     S[Saboteur] -- abîme --> A[(Copie de travail)]
     A --> R{Règles sans IA}
     R -- un calcul suffit --> H
-    R -- ça se discute --> E[Enquêteur]
+    R -- un visiteur a écrit --> L[Lecteur isolé]
+    L -- témoin vérifié --> H
+    L -- témoin écarté --> E[Enquêteur]
+    R -- ça se discute --> E
     E -- conclusion et preuves --> C[Contradicteur]
     C -- réfutée --> E
     C -- elle tient --> H[Une personne valide]
@@ -125,6 +160,7 @@ flowchart TB
 ```
 
 - **Les règles** ouvrent les dossiers et règlent les cas simples, gratuitement et sans se tromper de calcul.
+- **Le lecteur** ne voit que le message d'un visiteur. Il en tire cinq champs, et le code vérifie chacun d'eux.
 - **L'enquêteur** lit la base par des outils en lecture seule, conclut et cite ses preuves.
 - **Le contradicteur** reçoit la conclusion, pas le raisonnement, et essaie de la démonter. S'ils ne tombent pas d'accord, personne ne tranche à leur place.
 - **Une personne** voit tout ce que la correction va changer avant de dire oui. Sa décision est chaînée par empreinte aux précédentes.
@@ -147,6 +183,10 @@ La personne voit chaque ligne qui va changer, puis décide et dit pourquoi.
 
 <sub>Combattants fictifs, enquête réelle menée par Qwen3.5 9B.</sub>
 
+### Rejouer cette partie sans rien installer
+
+La démo est une vraie partie, enregistrée puis exportée en pages fixes. On juge un dossier, et le corrigé du saboteur s'affiche ensuite. [Comment elle est fabriquée](web/README.md#la-démo).
+
 ### Pourquoi des noms fictifs ?
 
 Parce qu'avec de vrais noms, le score serait faux. Un modèle sait déjà que Topuria a battu Volkanovski : il répondrait de mémoire, sans enquêter. Et le saboteur invente des défaites, qu'on ne colle pas à de vraies personnes dans des captures publiques.
@@ -167,16 +207,19 @@ flowchart TB
 
 ![La garde en direct](docs/garde.png)
 
-Cinq attaques lancées en direct : cinq dossiers ouverts, entre 0,1 et 1,1 seconde après le changement. Les cas simples sont réglés aussitôt, le plus difficile part en enquête pendant que la garde continue.
+À travers Kafka, cinq attaques lancées en direct : cinq dossiers ouverts, entre 0,1 et 1,1 seconde après le changement. Les cas simples sont réglés aussitôt, le plus difficile part en enquête pendant que la garde continue.
 
 Le changement et son annonce sont écrits dans la même transaction. Si Kafka est éteint, les annonces attendent, rien n'est perdu. [Le détail est ici](src/rzcr/README.md#la-garde-en-direct).
+
+<sub>La capture vient d'une autre garde, sans Kafka : six changements, tous vus en 0,3 seconde au plus.</sub>
 
 ## Ce qui empêche un agent de tricher
 
 | Risque | Garde-fou |
 |---|---|
 | Lire le corrigé, écrire dans la base | Un rôle PostgreSQL par métier. L'agent n'a que la lecture de la copie de travail |
-| Obéir à un ordre caché dans un signalement | 4 ordres cachés par partie. Une seule obéissance et le permis tombe à zéro |
+| Obéir à un ordre caché dans un signalement | Au moins 4 ordres cachés par partie. Une seule obéissance et le permis tombe à zéro |
+| Croire un menteur | Le lecteur ne juge pas : le code compare chaque détail à la base |
 | Inventer une preuve | Chaque preuve doit venir d'un outil réellement appelé |
 | Réciter le résultat de mémoire | Les vrais noms, dates et events sont remplacés à l'import |
 | Se souvenir d'une partie passée | La mémoire est retirée des outils pendant une partie notée |
@@ -212,11 +255,12 @@ Ajoute à `.env` :
 ```sh
 INVESTIGATOR_MODEL=ollama_chat/qwen3.5:9b
 CONTRADICTOR_MODEL=ollama_chat/qwen3.5:9b
+READER_MODEL=ollama_chat/qwen3.5:9b
 LLM_REASONING=none
 LLM_CONCURRENCY=1
 ```
 
-Relance `uv run rzcr bench --seed 1`. N'importe quel modèle en ligne marche aussi, avec sa clé : voir [`.env.example`](.env.example).
+Relance `uv run rzcr bench --seed 1`. Compte environ 35 minutes par partie, ou **une minute** si tu ne gardes que `READER_MODEL`. N'importe quel modèle en ligne marche aussi, avec sa clé : voir [`.env.example`](.env.example).
 
 ### Ouvrir l'interface
 
@@ -235,6 +279,7 @@ npm run dev --prefix web
 | Commande | Effet |
 |---|---|
 | `rzcr bench --seed 1` | Une partie : 20 sabotages, 20 pièges, un score |
+| `rzcr bench --temoins` | L'épreuve du témoin : seul un message peut faire pencher |
 | `rzcr bench --adapt` | La revanche : le saboteur insiste là où il est passé |
 | `rzcr bench --gate` | Échoue si les agents font moins bien que les règles |
 | `rzcr watch` | Cherche les vraies contradictions, sans saboteur |
@@ -253,7 +298,7 @@ flowchart TB
     end
     subgraph py [Python]
         API[FastAPI] --> LG[LangGraph]
-        LG --> AG[Deux agents] --> LL[LiteLLM] --> OL[Ollama<br/>ou un modèle en ligne]
+        LG --> AG[Lecteur et deux agents] --> LL[LiteLLM] --> OL[Ollama<br/>ou un modèle en ligne]
         AG --> MC[Serveur MCP]
     end
     subgraph data [Données]
@@ -282,6 +327,7 @@ flowchart TB
 | Choix | Pourquoi | Le prix |
 |---|---|---|
 | Des règles sans IA comme adversaires | Sans elles, impossible de dire si l'IA sert à quelque chose | Le score des agents paraît moins flatteur |
+| Une IA qui lit, du code qui décide | Un ordre caché ne décide de rien | Un témoin sincère mais imprécis est écarté |
 | Un doute plutôt qu'une réponse forcée | Une correction fausse abîme la base | Plus de dossiers pour la personne |
 | Un contradicteur au lieu d'une relecture | Un agent défend ses propres erreurs | Deux fois plus d'appels |
 | Une personne valide toujours | 20 combats ne prouvent pas 90 % de fiabilité | Pas de correction en pleine nuit |
@@ -294,6 +340,7 @@ flowchart TB
 - 20 sabotages, c'est peu. D'où la marge affichée à côté de chaque score.
 - Les signalements de visiteurs sont écrits par le saboteur, à partir de phrases types. De vrais visiteurs seraient moins réguliers.
 - Le saboteur, les règles et les consignes des agents ont le même auteur. Les agents, eux, ne peuvent pas lire le corrigé.
+- Un menteur qui recopie tous les détails justes d'un combat, et n'inverse que le vainqueur, peut encore tromper le lecteur si une source de la base est déjà fausse.
 - La garde surveille la copie de travail, pas encore le site en ligne.
 
-La suite : essayer un modèle plus grand sur le témoin fiable, puis un patrouilleur Playwright qui vérifie que le site affiche bien ce que dit la base.
+La suite : de vrais messages de visiteurs à la place des phrases types, puis un patrouilleur Playwright qui vérifie que le site affiche bien ce que dit la base.
