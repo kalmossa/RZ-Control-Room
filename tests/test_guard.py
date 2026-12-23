@@ -13,9 +13,9 @@ pytestmark = pytest.mark.usefixtures("ground")
 
 
 @asynccontextmanager
-async def on_guard(wire):
+async def on_guard(wire, brain=None):
     ready = asyncio.Event()
-    async with engine.runtime(Scripted()) as rt:
+    async with engine.runtime(brain or Scripted()) as rt:
         task = asyncio.create_task(guard.stand(rt, wire, lambda _: ready.set()))
         try:
             await asyncio.wait_for(ready.wait(), 20)
@@ -34,6 +34,16 @@ async def test_the_guard_sees_an_attack_and_keeps_the_ground_for_itself():
             await engine.clear_ground()
     assert await guard.on_duty() is None
     await engine.clear_ground()
+
+
+async def test_a_slow_inquiry_never_delays_the_next_alarm():
+    class Slow(Scripted):
+        async def __call__(self, model, messages, tools):
+            await asyncio.sleep(60)
+
+    async with on_guard(bus.MemoryBus(), Slow()):
+        for _ in range(2):  # sans preuve extérieure : les règles hésitent, les agents sont appelés
+            assert (await guard.strike("majorite_temoin", patience=10))["seen_after"] is not None
 
 
 async def test_a_change_waits_when_nobody_carries_it():

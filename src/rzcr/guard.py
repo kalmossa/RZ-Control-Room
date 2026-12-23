@@ -74,6 +74,13 @@ async def stand(rt: engine.Runtime, bus: Bus, say: engine.Progress = lambda _: N
                 if not await relay_once(bus):
                     await asyncio.sleep(0.3)
 
+        seats = asyncio.Semaphore(settings().llm_concurrency)
+
+        async def inquire(bout_id: int, case: engine.Case) -> None:
+            async with seats:
+                await engine.follow(rt, run_id, "watch", *case)
+            say(f"Combat {bout_id} : enquête terminée.")
+
         async def look() -> None:
             nonlocal opened
             while True:
@@ -85,8 +92,7 @@ async def stand(rt: engine.Runtime, bus: Bus, say: engine.Progress = lambda _: N
                     opened += 1
                     first = min(c.at for c in changes if c.bout_id == bout_id)
                     say(f"Combat {bout_id} : dossier ouvert {(datetime.now(UTC) - first).total_seconds():.1f} s après.")
-                    await engine.follow(rt, run_id, "watch", *case)
-                    say(f"Combat {bout_id} : enquête terminée.")
+                    group.create_task(inquire(bout_id, case))  # l'attaque suivante n'attend pas la fin de l'enquête
                 await bus.done()
 
         try:

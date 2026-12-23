@@ -6,6 +6,7 @@ position de lecture n'avance qu'une fois le dossier ouvert. Un doublon ne gêne 
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -79,6 +80,7 @@ async def kafka() -> AsyncIterator[KafkaBus]:
     from aiokafka.admin import AIOKafkaAdminClient, NewTopic
     from aiokafka.errors import TopicAlreadyExistsError
 
+    logging.getLogger("aiokafka").setLevel(logging.WARNING)
     s = settings()
     admin = AIOKafkaAdminClient(bootstrap_servers=s.kafka_url)
     await admin.start()
