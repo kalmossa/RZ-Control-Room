@@ -11,10 +11,15 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	// Ce que montre un lien partagé. L'adresse doit être complète : les réseaux ne résolvent pas les chemins relatifs.
+	const SITE = 'https://kalmossa.github.io/RZ-Control-Room';
+	const PITCH = 'Des agents IA surveillent les données d’un site de MMA. Un saboteur les attaque, et on compte. Essaie de faire mieux qu’eux.';
+
 	const busy = $derived(data.activity.ok && data.activity.data.busy);
 	const guard = $derived(data.activity.ok && data.activity.data.guard);
 	const last = $derived(data.activity.ok ? data.activity.data.log.at(-1) : undefined);
-	const at = (path: '/cases' | '/scores' | '/journal') => (page.url.pathname.startsWith(resolve(path)) ? 'page' : undefined);
+	const home = $derived(resolve(data.demo ? '/' : '/cases'));
+	const at = (path: '/defi' | '/cases' | '/scores' | '/journal') => (page.url.pathname.startsWith(resolve(path)) ? 'page' : undefined);
 
 	$effect(() => {
 		if (!busy && !guard) return;
@@ -23,11 +28,24 @@
 	});
 </script>
 
-<svelte:head><link rel="icon" type="image/png" href={logo} /></svelte:head>
+<svelte:head>
+	<link rel="icon" type="image/png" href={logo} />
+	{#if data.demo}
+		<meta name="description" content={PITCH} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="RZ Control Room" />
+		<meta property="og:title" content="Un message piégé a trompé deux agents IA" />
+		<meta property="og:description" content={PITCH} />
+		<meta property="og:image" content="{SITE}/partage.png" />
+		<meta property="og:url" content="{SITE}/" />
+		<meta name="twitter:card" content="summary_large_image" />
+	{/if}
+</svelte:head>
 
 <header>
-	<a class="logo" href={resolve('/cases')}><img src={logo} alt="RoundZero" width="40" height="40" /> Control Room</a>
+	<a class="logo" href={home}><img src={logo} alt="RoundZero" width="40" height="40" /> Control Room</a>
 	<nav aria-label="Pages">
+		{#if data.demo}<a href={resolve('/defi')} aria-current={at('/defi')}>Défi</a>{/if}
 		<a href={resolve('/cases')} aria-current={at('/cases')}>Dossiers <span class="num">{data.waiting}</span></a>
 		<a href={resolve('/scores')} aria-current={at('/scores')}>Scores</a>
 		<a href={resolve('/journal')} aria-current={at('/journal')}>Journal</a>
@@ -47,9 +65,9 @@
 		{/if}
 	</div>
 </header>
-{#if data.demo}
+{#if data.demo && page.route.id !== '/'}
 	<p class="notice">Démo en lecture seule : une vraie partie, jouée par une IA locale. Les combattants sont fictifs.</p>
-{:else if data.activity.ok && !data.activity.data.has_model}
+{:else if !data.demo && data.activity.ok && !data.activity.data.has_model}
 	<p class="notice">Aucun modèle n’est réglé dans <code>.env</code> : les règles travaillent seules, sans agent.</p>
 {/if}
 <main>{@render children()}</main>
