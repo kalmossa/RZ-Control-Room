@@ -106,6 +106,16 @@ def build(seed: int = 7, fighters: int = 1800, events: int = 700) -> dict[str, i
     return {"fighters": len(people), "events": len(event_rows), "bouts": len(bout_rows), "history": line}
 
 
+def slip(n: int = 6) -> int:
+    """Glisse quelques cartes fausses dans la référence : de quoi surveiller, même sans partie."""
+    with connect() as conn:
+        return conn.execute(
+            """update rz.bouts set winner_id = case winner_id when fighter1_id then fighter2_id else fighter1_id end
+               where id in (select id from rz.bouts where winner_id is not null order by md5(id::text) limit %s)""",
+            [n],
+        ).rowcount
+
+
 def _record(log: list[dict]) -> str:
     t = totals([x["result"] for x in log])
     return f"{t['wins']}-{t['losses']}" + (f"-{t['draws']}" if t["draws"] else "")

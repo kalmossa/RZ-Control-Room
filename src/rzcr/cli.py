@@ -10,11 +10,11 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import corrector, demo_data, engine, importer, setup
+from . import corrector, demo_data, engine, importer, scoring, setup
 from .config import ROOT
 from .db import run
 
-app = typer.Typer(no_args_is_help=True, add_completion=False, help="RZ Control Room")
+app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False, help="RZ Control Room")
 if hasattr(sys.stdout, "reconfigure"):  # accents dans un terminal Windows
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 console = Console()
@@ -41,6 +41,7 @@ def make_env(
 def demo() -> None:
     """Remplit la base avec des combats fictifs."""
     console.print(demo_data.build())
+    demo_data.slip()
     _finish_setup()
 
 
@@ -62,6 +63,7 @@ def _finish_setup() -> None:
 def bench(
     seed: Annotated[int | None, typer.Option(help="Pour rejouer la même partie")] = None,
     adapt: Annotated[bool, typer.Option(help="Le saboteur insiste là où il est passé la dernière fois")] = False,
+    gate: Annotated[bool, typer.Option(help="Échoue si les agents font moins bien que les règles")] = False,
 ) -> None:
     """Joue une partie : 20 sabotages, 20 pièges, un score."""
     chosen = random.SystemRandom().randrange(1_000_000) if seed is None else seed
@@ -76,6 +78,9 @@ def bench(
     metrics = run(play())
     console.print(f"Graine : {chosen}")
     show(metrics)
+    if gate and (problems := scoring.regressions(metrics)):
+        console.print(f"[red]Recalé : {' ; '.join(problems)}.[/]")
+        raise typer.Exit(1)
 
 
 def show(metrics: dict[str, Any]) -> None:
@@ -166,3 +171,4 @@ def mcp(http: bool = False, port: int = 4300) -> None:
 def migrate() -> None:
     """Applique les migrations Prisma du suivi."""
     subprocess.run("npx prisma migrate deploy", cwd=ROOT / "web", shell=True, check=True)  # noqa: S602, S607
+    setup.grant_control()

@@ -49,8 +49,10 @@ def prepare_arena() -> None:
 
 
 def grant_control() -> None:
-    """Ouvre le suivi et la mémoire aux rôles, une fois les migrations Prisma passées."""
+    """Ouvre le suivi et la mémoire aux rôles, une fois les migrations Prisma passées et la copie prête."""
     with connect() as conn:
+        if not conn.execute("select 1 from pg_namespace where nspname = 'arena'").fetchone():
+            return  # première installation : `demo` ou `import` s'en chargera
         run_sql_file(conn, "040_control.sql")
         run_sql_file(conn, "050_memory.sql")
         _set_passwords(conn, "engine")

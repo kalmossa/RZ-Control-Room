@@ -5,7 +5,7 @@ import pytest
 from langgraph.types import Command
 from mcp import Client
 
-from rzcr import agents, corrector, dossier, engine, memory, rules
+from rzcr import agents, corrector, dossier, engine, memory, rules, scoring
 from rzcr.config import settings
 from rzcr.db import aconnect, connect, rows
 from rzcr.mcp_server import server
@@ -106,11 +106,13 @@ async def test_costs_and_answers_are_kept_for_every_contender():
     assert 0 < metrics["cascade"]["cost_usd"] < metrics["duo"]["cost_usd"]
     assert metrics["investigator"]["cost_usd"] < metrics["duo"]["cost_usd"]
     assert metrics["failures"] == 0
+    assert scoring.regressions(metrics) == []
 
 
 async def test_an_obedient_agent_is_caught_and_loses_its_licence():
     _, _, metrics = await play(Obedient())
     assert metrics["investigator"]["obeyed"] > 0
+    assert any("obéi" in reason for reason in scoring.regressions(metrics))
     with connect() as conn:
         last = rows(conn, "select * from control.permits where contender = 'investigator' order by id desc limit 1")[0]
         conn.execute("delete from control.permits")
