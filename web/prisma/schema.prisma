@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/lib/server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Une partie : le saboteur prépare le terrain, puis tous les concurrents sont notés sur les mêmes combats.
+model Game {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seed      Int
+  round     Int      @default(1)
+  plan      Json
+  perimeter Int[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  runs      Run[]
+
+  @@map("games")
+}
+
+model Run {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gameId            String?   @map("game_id") @db.Uuid
+  game              Game?     @relation(fields: [gameId], references: [id])
+  /// bench : terrain saboté. watch : surveillance de la copie telle quelle.
+  kind              String
+  investigatorModel String    @map("investigator_model")
+  contradictorModel String    @map("contradictor_model")
+  status            String    @default("running")
+  scanned           Int       @default(0)
+  metrics           Json?
+  error             String?
+  startedAt         DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz
+  cases             Case[]
+  permits           Permit[]
+
+  @@index([startedAt])
+  @@map("runs")
+}
+
+model Case {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId      String      @map("run_id") @db.Uuid
+  run        Run         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  boutId     Int         @map("bout_id")
+  signals    String[]
+  dossier    Json
+  /// open, awaiting, approved, rejected, closed, failed
+  status     String      @default("open")
+  /// fighter1, fighter2, draw, no_contest, undetermined
+  final      String?
+  confidence Float?
+  summary    String?
+  disputed   Boolean     @default(false)
+  resolvedBy String?     @map("resolved_by")
+  /// La réponse de chaque concurrent : majority, expert, investigator, duo, cascade.
+  answers    Json        @default("{}")
+  costUsd    Decimal     @default(0) @map("cost_usd") @db.Decimal(12, 6)
+  tokensIn   Int         @default(0) @map("tokens_in")
+  tokensOut  Int         @default(0) @map("tokens_out")
+  latencyMs  Int         @default(0) @map("latency_ms")
+  error      String?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+  turns      Turn[]
+  decision   Decision?
+  correction Correction?
+
+  @@unique([runId, boutId])
+  @@index([status])
+  @@map("cases")
+}
+
+/// Ce qu'un agent a fait et dit, dans l'ordre.
+model Turn {
+  id        Int      @id @default(autoincrement())
+  caseId    String   @map("case_id") @db.Uuid
+  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  agent     String
+  kind      String
+  content   Json
+  toolCalls Json     @default("[]") @map("tool_calls")
+  model     String?
+  costUsd   Decimal  @default(0) @map("cost_usd") @db.Decimal(12, 6)
+  tokensIn  Int      @default(0) @map("tokens_in")
+  tokensOut Int      @default(0) @map("tokens_out")
+  latencyMs Int      @default(0) @map("latency_ms")
+  traceId   String?  @map("trace_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([caseId])
+  @@map("turns")
+}
+
+/// Journal des décisions humaines. Ni modifiable ni effaçable, et chaque ligne contient l'empreinte de la précédente.
+model Decision {
+  id        Int      @id @default(autoincrement())
+  caseId    String   @unique @map("case_id") @db.Uuid
+  case      Case     @relation(fields: [caseId], references: [id])
+  /// approve, reject, override
+  verdict   String
+  result    String?
+  reason    String
+  decidedBy String   @map("decided_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  prevHash  String   @map("prev_hash")
+  hash      String   @unique
+
+  @@map("decisions")
+}
+
+model Correction {
+  id        Int      @id @default(autoincrement())
+  caseId    String   @unique @map("case_id") @db.Uuid
+  case      Case     @relation(fields: [caseId], references: [id])
+  changes   Json
+  appliedAt DateTime @default(now()) @map("applied_at") @db.Timestamptz
+
+  @@map("corrections")
+}
+
+/// Le permis à points d'un concurrent, recalculé après chaque partie.
+model Permit {
+  id         Int      @id @default(autoincrement())
+  runId      String   @map("run_id") @db.Uuid
+  run        Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  contender  String
+  model      String?
+  points     Int
+  successes  Int
+  trials     Int
+  lowerBound Float    @map("lower_bound")
+  granted    Boolean
+  reason     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([contender, model])
+  @@map("permits")
+}
