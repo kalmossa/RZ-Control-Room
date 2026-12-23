@@ -89,6 +89,28 @@ uv run rzcr bench --seed 201 --temoins
 
 Les vingt pièges sains restent. Un lecteur méfiant perd les huit premiers dossiers, un lecteur crédule perd les douze autres. Les règles, qui ne lisent rien, font toujours 12 sur 20.
 
+## Changer de lecteur
+
+`rzcr compare` prépare les parties une fois, puis fait lire **les mêmes messages** à chaque modèle, un par un. Le code qui vérifie reste le même. Une première lecture, hors score, laisse au modèle local le temps de se charger.
+
+```sh
+uv run rzcr compare ollama_chat/qwen3.5:9b ollama_chat/granite4:3b --vers mesure.json
+```
+
+Un modèle qui ne rend rien de valable compte comme une panne, et les règles répondent seules à sa place. Le détail de chaque lecture est dans le fichier JSON.
+
+## Des messages écrits par des humains
+
+Le saboteur écrit avec des phrases types. Un humain fait des fautes, tourne autour du pot, ou trouve un piège auquel je n'ai pas pensé. La page [Piège-les](https://kalmossa.github.io/RZ-Control-Room/piege) de la démo donne un combat et un rôle : dire la vérité, mentir, ou donner un ordre à l'IA. Le message part en ticket GitHub, avec le combat visé.
+
+Pour les rejouer, colle les lignes dans un fichier texte. Tout ce qui n'est pas une ligne de message est ignoré.
+
+```sh
+uv run rzcr compare ollama_chat/qwen3.5:9b --messages messages.txt
+```
+
+Le combat est remis dans l'état où l'auteur l'a vu, et son message prend la place de celui du saboteur. Aucun message humain n'a encore été noté : le premier score sera publié ici, bon ou mauvais.
+
 ## Les six concurrents
 
 Ils répondent tous sur **les mêmes combats**. Comparer deux parties différentes ne prouverait rien.

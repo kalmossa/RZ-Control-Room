@@ -1,6 +1,7 @@
 import { call } from '#lib/server/api.ts';
 import { db } from '#lib/server/db.ts';
 import { isDemo, replay } from '#lib/server/replay.ts';
+import measured from '../../../demo/modeles.json';
 import type { PageServerLoad } from './$types';
 
 export interface Score {
@@ -34,7 +35,8 @@ export interface Cell {
 export const load: PageServerLoad = async ({ url, depends }) => {
 	depends('app:activity');
 	const wanted = isDemo ? null : url.searchParams.get('run');
-	return (await replay('scores', () => read(wanted))) ?? { cells: [], rounds: [], runs: [], run: undefined };
+	const found = (await replay('scores', () => read(wanted))) ?? { cells: [], rounds: [], runs: [], run: undefined };
+	return { ...found, measured };
 };
 
 async function read(wanted: string | null) {

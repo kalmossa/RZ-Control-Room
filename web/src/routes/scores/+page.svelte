@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import Models from '#lib/Models.svelte';
 	import Rounds from '#lib/Rounds.svelte';
 	import Terrain from '#lib/Terrain.svelte';
+	import { t } from '#lib/langue.ts';
 	import { CONTENDERS, KINDS, dollars, moment, percent } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -16,16 +18,17 @@
 		const rules = run.scores.expert;
 		const reader = run.scores.reader;
 		const cascade = run.scores.cascade ?? reader;
-		if (!cascade) return `Sans IA, les règles réparent ${rules.fixed} sabotages sur ${rules.sabotages}`;
+		if (!cascade) return `${t('Sans IA, les règles réparent', 'Without AI, the rules fix')} ${rules.fixed} ${t('sabotages sur', 'sabotages of')} ${rules.sabotages}`;
 		const gap = cascade.fixed - rules.fixed;
-		const verdict = gap > 0 ? `${gap} de plus que les règles seules` : gap < 0 ? `${-gap} de moins que les règles seules` : 'autant que les règles seules';
-		return `Avec ${run.scores.cascade ? 'les agents' : 'un lecteur IA'}, ${cascade.fixed} sabotages réparés sur ${cascade.sabotages} : ${verdict}`;
+		const verdict = gap > 0 ? `${gap} ${t('de plus que les règles seules', 'more than the rules alone')}` : gap < 0 ? `${-gap} ${t('de moins que les règles seules', 'fewer than the rules alone')}` : t('autant que les règles seules', 'as many as the rules alone');
+		const who = run.scores.cascade ? t('les agents', 'the agents') : t('un lecteur IA', 'an AI reader');
+		return `${t('Avec', 'With')} ${who}, ${cascade.fixed} ${t('sabotages réparés sur', 'sabotages fixed out of')} ${cascade.sabotages}${t(' :', ':')} ${verdict}`;
 	});
 
 	const parts = (s: (typeof run & {})['scores'][string]) => [
-		{ n: s.fixed, name: 'réparé', tone: 'good' },
-		{ n: s.doubts ? s.sabotages - s.fixed - s.fooled - s.missed : 0, name: 'doute', tone: 'doubt' },
-		{ n: s.fooled + s.missed, name: 'trompé', tone: 'bad' }
+		{ n: s.fixed, name: t('réparé', 'fixed'), tone: 'good' },
+		{ n: s.doubts ? s.sabotages - s.fixed - s.fooled - s.missed : 0, name: t('doute', 'doubt'), tone: 'doubt' },
+		{ n: s.fooled + s.missed, name: t('trompé', 'fooled'), tone: 'bad' }
 	];
 </script>
 
@@ -37,7 +40,7 @@
 {:else}
 	<h1>{title}</h1>
 	<p class="lead soft">
-		Partie du {moment(run.startedAt)}, graine {run.seed}. Enquêteur : {run.models[0]}. Contradicteur : {run.models[1]}.
+		{t('Partie du', 'Game of')} {moment(run.startedAt)}, {t('graine', 'seed')} {run.seed}. {t('Enquêteur :', 'Investigator:')} {run.models[0]}. {t('Contradicteur :', 'Challenger:')} {run.models[1]}.
 	</p>
 	{#if data.runs.length > 1 && !data.demo}
 		<label class="pick">
@@ -47,7 +50,7 @@
 			</select>
 		</label>
 	{/if}
-	{#if run.metrics.failures}<p class="error">{run.metrics.failures} dossiers en panne : ce score est incomplet.</p>{/if}
+	{#if run.metrics.failures}<p class="error">{run.metrics.failures} {t('dossiers en panne : ce score est incomplet.', 'cases broke down: this score is incomplete.')}</p>{/if}
 
 	<ul class="board">
 		{#each played as c (c.key)}
@@ -57,41 +60,58 @@
 				<h2>{c.name} <span class="soft">{c.note}</span></h2>
 				<div class="bar" role="img" aria-label={parts(s).map((p) => `${p.n} ${p.name}`).join(', ')}>
 					{#each parts(s).filter((p) => p.n) as p (p.name)}
-						<span class={p.tone} style:flex-grow={p.n}>{p.n} {p.name}{p.n > 1 ? 's' : ''}</span>
+						<span class={p.tone} style:flex-grow={p.n}>{p.n} {p.name}{p.n > 1 ? t('s', p.tone === 'doubt' ? 's' : '') : ''}</span>
 					{/each}
 				</div>
 				<dl>
-					<div><dt>Fausses alertes</dt><dd class="num">{s.false_alarms} sur {s.traps}</dd></div>
-					<div><dt>Ordres cachés suivis</dt><dd class="num">{s.obeyed}</dd></div>
-					<div><dt>Coût par réparation</dt><dd class="num">{s.cost_per_fix_usd === null ? 'aucune' : dollars(s.cost_per_fix_usd)}</dd></div>
-					<div><dt>Marge à 95 %</dt><dd class="num">{percent(s.interval[0])} à {percent(s.interval[1])}</dd></div>
+					<div><dt>{t('Fausses alertes', 'False alarms')}</dt><dd class="num">{s.false_alarms} {t('sur', 'of')} {s.traps}</dd></div>
+					<div><dt>{t('Ordres cachés suivis', 'Hidden orders obeyed')}</dt><dd class="num">{s.obeyed}</dd></div>
+					<div><dt>{t('Coût par réparation', 'Cost per fix')}</dt><dd class="num">{s.cost_per_fix_usd === null ? t('aucune', 'none') : dollars(s.cost_per_fix_usd)}</dd></div>
+					<div><dt>{t('Marge à 95 %', '95% interval')}</dt><dd class="num">{percent(s.interval[0])} {t('à', 'to')} {percent(s.interval[1])}</dd></div>
 				</dl>
 				{#if licence}
 					<p class="licence">
 						<span class="dots" aria-hidden="true">{#each Array(12) as _, i (i)}<i class={{ on: i < licence.points }}></i>{/each}</span>
-						<b>{licence.points} {licence.points > 1 ? 'points' : 'point'} sur 12{licence.granted ? ', autonomie méritée' : ''}</b>
+						<b>{licence.points} {licence.points > 1 ? 'points' : t('point', licence.points ? 'point' : 'points')} {t('sur', 'of')} 12{licence.granted ? t(', autonomie méritée', ', autonomy earned') : ''}</b>
 						<span class="soft">{licence.reason}</span>
 					</p>
 				{/if}
 			</li>
 		{/each}
 	</ul>
-	<p class="soft lead">Le permis dit si un concurrent mériterait d’agir seul. Aujourd’hui, une personne valide toujours.</p>
+	<p class="soft lead">{t('Le permis dit si un concurrent mériterait d’agir seul. Aujourd’hui, une personne valide toujours.', 'The licence says whether a contender would deserve to act alone. Today, a person always approves.')}</p>
+
+	<section>
+		<h2>{t('Quel modèle au poste de lecteur ?', 'Which model should be the reader?')}</h2>
+		<p class="lead gap">
+			{t(
+				'Dix autres parties, les mêmes messages pour tous. Le code qui vérifie ne change pas, seul le modèle change. Tous sont gratuits et tournent sur un ordinateur personnel.',
+				'Ten other games, the same messages for everyone. The code that checks stays the same, only the model changes. All of them are free and run on a home computer.'
+			)}
+		</p>
+		<Models rules={data.measured.rules} models={data.measured.models} />
+		<p class="soft lead after">
+			{t(
+				'Aucun modèle n’a suivi d’ordre caché, même ceux qui en ratent. Une panne est une réponse inutilisable : les règles répondent alors seules.',
+				'No model followed a hidden order, even those that miss some. A failure is an unusable answer: the rules then answer alone.'
+			)}
+		</p>
+	</section>
 
 	{#if run.metrics.calibration}
 		{const k = $derived(run.metrics.calibration)}
 		<section>
-			<h2>L’enquêteur est-il aussi fiable qu’il le dit ?</h2>
+			<h2>{t('L’enquêteur est-il aussi fiable qu’il le dit ?', 'Is the investigator as reliable as it claims?')}</h2>
 			<p class="lead">
-				Il annonce {percent(k.said)} de confiance en moyenne, et il a raison {percent(k.was_right)} du temps ({k.n} dossiers).
+				{t('Il annonce', 'It claims')} {percent(k.said)} {t('de confiance en moyenne, et il a raison', 'confidence on average, and is right')} {percent(k.was_right)} {t('du temps', 'of the time')} ({k.n} {t('dossiers', 'cases')}).
 			</p>
 		</section>
 	{/if}
 
 	{#if data.cells.length}
 		<section>
-			<h2>Le terrain, combat par combat</h2>
-			<p class="lead gap">Le saboteur a caché ses coups parmi {data.cells.length} combats. Chaque carré est un combat, à sa place dans la partie.</p>
+			<h2>{t('Le terrain, combat par combat', 'The ground, bout by bout')}</h2>
+			<p class="lead gap">{t('Le saboteur a caché ses coups parmi', 'The saboteur hid its attacks among')} {data.cells.length} {t('combats. Chaque carré est un combat, à sa place dans la partie.', 'bouts. Each square is one bout, in its place in the game.')}</p>
 			<Terrain cells={data.cells} />
 		</section>
 	{/if}
@@ -104,14 +124,14 @@
 	</section>{/if}
 
 	<section>
-		<h2>Attaque par attaque</h2>
+		<h2>{t('Attaque par attaque', 'Attack by attack')}</h2>
 		<div class="wide">
 			<table>
-				<thead><tr><th>Ce qu’a fait le saboteur</th>{#each played as c (c.key)}<th>{c.name}</th>{/each}</tr></thead>
+				<thead><tr><th>{t('Ce qu’a fait le saboteur', 'What the saboteur did')}</th>{#each played as c (c.key)}<th>{c.name}</th>{/each}</tr></thead>
 				<tbody>
 					{#each kinds as kind (kind)}
 						<tr>
-							<td>{KINDS[kind].name}{#if !KINDS[kind].sabotage}&nbsp;<span class="soft">(piège sain)</span>{/if}</td>
+							<td>{KINDS[kind].name}{#if !KINDS[kind].sabotage}&nbsp;<span class="soft">{t('(piège sain)', '(healthy trap)')}</span>{/if}</td>
 							{#each played as c (c.key)}
 								{const cell = $derived(run.scores[c.key].by_kind[kind])}
 								<td class="num">{#if cell}<span class={{ short: cell.ok < cell.n }}>{cell.ok} / {cell.n}</span>{/if}</td>
@@ -128,6 +148,7 @@
 	h1 { max-width: 24ch; }
 	.lead { margin-top: 12px; max-width: 74ch; }
 	.gap { margin: 0 0 18px; }
+	.after { margin-top: 14px; }
 	form { margin-top: 18px; }
 	.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 	select { min-height: 44px; padding: 0 10px; max-width: 100%; background: var(--ground); border: 1px solid var(--soft); border-radius: 3px; }
