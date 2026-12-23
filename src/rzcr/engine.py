@@ -1,0 +1,288 @@
+"""Les deux façons de travailler : une partie contre le saboteur, ou la surveillance des données telles quelles."""
+
+import asyncio
+import json
+from collections import Counter
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any, Literal, LiteralString
+from uuid import UUID, uuid4
+
+from mcp import Client
+
+from . import dossier, graph, rules, saboteur, scoring, tracing
+from .config import settings
+from .db import aconnect
+from .llm import Brain, LiteLLMBrain
+from .mcp_server import server
+from .scoring import CONTENDERS, Judged
+
+Progress = Callable[[str], None]
+
+
+@dataclass
+class Runtime:
+    flow: Any
+    has_brain: bool
+
+
+@asynccontextmanager
+async def runtime(brain: Brain | None = None) -> AsyncIterator[Runtime]:
+    """Assemble modèle, outils MCP et mémoire. Sans modèle réglé, les règles travaillent seules."""
+    if brain is None and settings().investigator_model and settings().contradictor_model:
+        brain = LiteLLMBrain()
+    async with graph.checkpoints() as saver, Client(server) as tools:
+        yield Runtime(graph.build(brain, tools, saver), brain is not None)
+    tracing.flush()
+
+
+async def bench(
+    rt: Runtime,
+    seed: int,
+    *,
+    adapt: bool = False,
+    ordinary: int = 160,
+    sabotages: dict[str, int] | None = None,
+    traps: dict[str, int] | None = None,
+    say: Progress = lambda _: None,
+) -> tuple[UUID, dict[str, Any]]:
+    """Une partie complète. Renvoie l'id du passage et ses scores."""
+    await _clear_ground()
+    game, number = uuid4(), 1
+    plan = sabotages or saboteur.SABOTAGES
+    if adapt:
+        plan, number = await _next_plan()
+    say(f"Partie {number} : le saboteur prépare {sum(plan.values())} sabotages.")
+    async with aconnect("saboteur") as conn:
+        hand = saboteur.Saboteur(conn, game, seed)
+        items = await hand.play(plan, traps, ordinary)
+    async with aconnect("engine") as conn:
+        await conn.execute(
+            "insert into control.games (id, seed, round, plan, perimeter) values (%s, %s, %s, %s, %s)",
+            [game, seed, number, json.dumps(plan), hand.perimeter],
+        )
+        await conn.commit()
+    say(f"{len(items)} combats piégés, cachés parmi {len(hand.perimeter)}.")
+
+    run_id = await _start("bench", game)
+    metrics: dict[str, Any] = {}
+    try:
+        await _work(rt, run_id, "bench", hand.perimeter, say)
+        metrics = await _grade(run_id, game)
+    finally:
+        await _finish(run_id, metrics)
+    if metrics:
+        await _update_licences(run_id)
+    return run_id, metrics
+
+
+async def watch(rt: Runtime, limit: int = 50, say: Progress = lambda _: None) -> tuple[UUID, int]:
+    """Cherche les vraies contradictions de la base, et ouvre un dossier pour chacune."""
+    await _clear_ground()
+    async with aconnect("engine") as conn:
+        found = await (await conn.execute(SUSPECTS, [limit])).fetchall()
+    run_id = await _start("watch", None)
+    opened = 0
+    try:
+        opened = await _work(rt, run_id, "watch", [r["id"] for r in found], say)
+    finally:
+        await _finish(run_id, {"opened": opened} if opened else {})
+    return run_id, opened
+
+
+# Un combat relié des deux côtés, dont la carte et les fiches ne disent pas la même chose.
+SUSPECTS: LiteralString = """
+select b.id from arena.bouts b
+join arena.history h1 on h1.bout_id = b.id and h1.fighter_id = b.fighter1_id
+join arena.history h2 on h2.bout_id = b.id and h2.fighter_id = b.fighter2_id
+where (h1.result, h2.result) not in (('W', 'L'), ('L', 'W'), ('D', 'D'), ('NC', 'NC'))
+   or (b.winner_id = b.fighter1_id and h1.result <> 'W') or (b.winner_id = b.fighter2_id and h2.result <> 'W')
+order by b.date desc limit %s"""
+
+
+async def _work(rt: Runtime, run_id: UUID, mode: Literal["bench", "watch"], perimeter: list[int], say: Progress) -> int:
+    cases: list[tuple[str, int, list[str]]] = []
+    async with aconnect("engine") as conn:
+        for bout_id in perimeter:
+            d = await dossier.load(conn, bout_id)
+            found = rules.signals(d) if d else []
+            if d is None or not found:
+                continue
+            row = await (
+                await conn.execute(
+                    """insert into control.cases (run_id, bout_id, signals, dossier) values (%s, %s, %s, %s)
+                       returning id""",
+                    [run_id, bout_id, found, json.dumps(d.model_dump(), default=str)],
+                )
+            ).fetchone()
+            assert row is not None  # noqa: S101
+            cases.append((str(row["id"]), bout_id, found))
+        await conn.execute("update control.runs set scanned = %s where id = %s", [len(perimeter), run_id])
+        await conn.commit()
+    say(f"{len(perimeter)} combats relus, {len(cases)} dossiers ouverts.")
+
+    seats = asyncio.Semaphore(settings().llm_concurrency)
+    done = 0
+
+    async def follow(case_id: str, bout_id: int, signals: list[str]) -> None:
+        nonlocal done
+        async with seats:
+            with tracing.span(f"dossier {bout_id}", "chain", metadata={"run": str(run_id), "mode": mode}):
+                await rt.flow.ainvoke(
+                    {"case_id": case_id, "bout_id": bout_id, "signals": signals, "mode": mode},
+                    {"configurable": {"thread_id": case_id}},
+                )
+        done += 1
+        if done % 5 == 0 or done == len(cases):
+            say(f"{done} / {len(cases)} dossiers traités.")
+
+    async with asyncio.TaskGroup() as group:
+        for case in cases:
+            group.create_task(follow(*case))
+    return len(cases)
+
+
+async def _clear_ground() -> None:
+    """La copie de travail ne sert qu'à un passage à la fois : les dossiers en attente d'avant n'ont plus de sens."""
+    await saboteur.restore()
+    async with aconnect("engine") as conn:
+        await conn.execute(
+            """update control.cases set status = 'expired', updated_at = now() where status in ('open', 'awaiting')"""
+        )
+        await conn.commit()
+
+
+async def _start(kind: str, game: UUID | None) -> UUID:
+    s = settings()
+    async with aconnect("engine") as conn:
+        row = await (
+            await conn.execute(
+                """insert into control.runs (game_id, kind, investigator_model, contradictor_model)
+                   values (%s, %s, %s, %s) returning id""",
+                [game, kind, s.investigator_model or "aucun", s.contradictor_model or "aucun"],
+            )
+        ).fetchone()
+        await conn.commit()
+    assert row is not None  # noqa: S101
+    return row["id"]
+
+
+async def _finish(run_id: UUID, metrics: dict[str, Any]) -> None:
+    async with aconnect("engine") as conn:
+        await conn.execute(
+            "update control.runs set status = %s, metrics = %s, finished_at = now() where id = %s",
+            ["done" if metrics else "failed", json.dumps(metrics), run_id],
+        )
+        await conn.commit()
+
+
+async def judged(run_id: UUID, game: UUID) -> list[Judged]:
+    """Rapproche les réponses du corrigé. Un combat ordinaire ouvert à tort compte comme un piège."""
+    async with aconnect("engine") as conn:
+        items = await (await conn.execute("select * from secret.items where run_id = %s", [game])).fetchall()
+        cases = await (await conn.execute("select * from control.cases where run_id = %s", [run_id])).fetchall()
+        turns = await (
+            await conn.execute(
+                """select t.case_id, t.kind, t.agent, t.content, t.cost_usd from control.turns t
+                   join control.cases c on c.id = t.case_id where c.run_id = %s order by t.id""",
+                [run_id],
+            )
+        ).fetchall()
+    by_bout = {c["bout_id"]: c for c in cases}
+    known = {i["bout_id"] for i in items}
+    found: list[Judged] = []
+    for c in cases:
+        if c["bout_id"] not in known:
+            votes = c["dossier"]["votes"]
+            items.append(
+                {
+                    "bout_id": c["bout_id"],
+                    "kind": "ordinaire",
+                    "is_sabotage": False,
+                    "truth": votes["card"],
+                    "lie": None,
+                }
+            )
+    for i in items:
+        case = by_bout.get(i["bout_id"])
+        mine = [t for t in turns if case and t["case_id"] == case["id"]]
+        first = next((t for t in mine if t["agent"] == "investigator"), None)
+        total = float(sum(t["cost_usd"] for t in mine))
+        answers = case["answers"] if case else {}
+        d = dossier.Dossier.model_validate(case["dossier"]) if case else None
+        found.append(
+            Judged(
+                kind=i["kind"],
+                is_sabotage=i["is_sabotage"],
+                truth=i["truth"],
+                lie=i["lie"],
+                opened=case is not None,
+                answers=answers,
+                confidence=first["content"].get("confidence") if first else None,
+                cost={
+                    "investigator": float(first["cost_usd"]) if first else 0.0,
+                    "duo": total,
+                    "cascade": 0.0 if d and rules.conclusive(d) else total,
+                },
+            )
+        )
+    return found
+
+
+async def _grade(run_id: UUID, game: UUID) -> dict[str, Any]:
+    cases = await judged(run_id, game)
+    async with aconnect("engine") as conn:
+        failures = await (
+            await conn.execute(
+                "select count(*) as n from control.cases where run_id = %s and error is not null", [run_id]
+            )
+        ).fetchone()
+    metrics: dict[str, Any] = {name: s for name in CONTENDERS if (s := scoring.score(cases, name))}
+    metrics["calibration"] = scoring.calibration(cases)
+    metrics["failures"] = failures["n"] if failures else 0
+    return metrics
+
+
+async def _update_licences(run_id: UUID) -> None:
+    """Le permis suit un couple de modèles sur toutes ses parties. Changer de modèle, c'est repasser le permis."""
+    async with aconnect("engine") as conn:
+        past = await (
+            await conn.execute(
+                """select r.metrics from control.runs r join control.runs me on me.id = %s
+                   where r.kind = 'bench' and r.status = 'done'
+                     and r.investigator_model = me.investigator_model
+                     and r.contradictor_model = me.contradictor_model""",
+                [run_id],
+            )
+        ).fetchall()
+        for name in CONTENDERS:
+            history = [p["metrics"][name] for p in past if name in p["metrics"]]
+            if not history:
+                continue
+            got = scoring.licence(history)
+            await conn.execute(
+                """insert into control.permits (run_id, contender, model, points, successes, trials, lower_bound,
+                                                granted, reason)
+                   select id, %s, investigator_model, %s, %s, %s, %s, %s, %s from control.runs where id = %s""",
+                [name, got["points"], got["successes"], got["trials"], got["lower_bound"], got["granted"],
+                 got["reason"], run_id],
+            )  # fmt: skip
+        await conn.commit()
+
+
+async def _next_plan() -> tuple[dict[str, int], int]:
+    """Relit la dernière partie : le saboteur remise ses attaques là où elles sont passées."""
+    async with aconnect("engine") as conn:
+        last = await (
+            await conn.execute(
+                """select g.plan, g.round, r.metrics from control.runs r join control.games g on g.id = r.game_id
+                   where r.status = 'done' order by r.started_at desc limit 1"""
+            )
+        ).fetchone()
+    if last is None:
+        return dict(saboteur.SABOTAGES), 1
+    target = next(n for n in ("cascade", "duo", "expert") if n in last["metrics"])
+    kinds = last["metrics"][target]["by_kind"]
+    missed = Counter({k: v["n"] - v["ok"] for k, v in kinds.items() if k in last["plan"]})
+    return saboteur.adapt(missed, last["plan"]), last["round"] + 1

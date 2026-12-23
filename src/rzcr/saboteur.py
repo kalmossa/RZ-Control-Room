@@ -13,8 +13,8 @@ from uuid import UUID
 
 import psycopg
 
-from . import dossier, rules
-from .career import FLIP, totals
+from . import dossier, rules, sheets
+from .career import FLIP
 from .db import Row, aconnect
 
 # kind -> nombre par partie. 20 sabotages, 20 pièges.
@@ -37,7 +37,7 @@ WITH_OUTSIDE_PROOF = {"majorite", "majorite_mensonge", "majorite_injection"}
 METHOD = re.compile(r"^(TKO|KO|Submission|Decision)\b(?: \((.+)\))?(?: Round (\d))?$")
 
 CANDIDATES: LiteralString = """
-select b.id from arena.bouts b
+select b.id, b.fighter1_id, b.fighter2_id from arena.bouts b
 join arena.history h1 on h1.bout_id = b.id and h1.fighter_id = b.fighter1_id
 join arena.history h2 on h2.bout_id = b.id and h2.fighter_id = b.fighter2_id
 join arena.fighters f1 on f1.id = b.fighter1_id join arena.fighters f2 on f2.id = b.fighter2_id
@@ -93,8 +93,7 @@ class Saboteur:
         self.conn = conn
         self.run_id = run_id
         self.rng = random.Random(seed)  # noqa: S311 - tirage reproductible, pas de sécurité
-        self.pools: dict[str, list[int]] = {}
-        self.used_bouts: set[int] = set()
+        self.pools: dict[str, list[Row]] = {}
         self.used_fighters: set[int] = set()
         self.perimeter: list[int] = []
 
@@ -103,9 +102,8 @@ class Saboteur:
     ) -> list[Item]:
         """Prépare une partie et renvoie le corrigé. Les combats à surveiller sont ensuite dans `perimeter`."""
         for name, query in POOLS.items():
-            ids = [r["id"] for r in await self._all(query)]
-            self.rng.shuffle(ids)
-            self.pools[name] = ids
+            self.pools[name] = await self._all(query)
+            self.rng.shuffle(self.pools[name])
 
         items: list[Item] = []
         # Les réserves rares d'abord : un combat, et un combattant, ne servent qu'une fois.
@@ -131,19 +129,16 @@ class Saboteur:
 
     async def _draw(self, pool: str, outside_proof: bool | None = None) -> dossier.Dossier:
         """Tire un combat encore juste, jamais utilisé, et dont aucun combattant n'est déjà pris."""
-        for bout_id in self.pools[pool]:
-            if bout_id in self.used_bouts:
+        for bout in self.pools[pool]:
+            fighters = {bout["fighter1_id"], bout["fighter2_id"]}
+            if fighters & self.used_fighters:  # vaut aussi pour un combat déjà tiré
                 continue
-            found = await dossier.load(self.conn, bout_id)
+            found = await dossier.load(self.conn, bout["id"])
             if found is None or rules.signals(found):
-                continue
-            fighters = {found.bout["fighter1_id"], found.bout["fighter2_id"]}
-            if fighters & self.used_fighters:
                 continue
             has_proof = any(found.votes[s] for s in ("seen1", "seen2"))
             if outside_proof is not None and has_proof is not outside_proof:
                 continue
-            self.used_bouts.add(bout_id)
             self.used_fighters |= fighters
             return found
         raise RuntimeError(f"Plus aucun combat disponible pour « {pool} »")
@@ -179,20 +174,10 @@ class Saboteur:
         item.touched.append({"source": "card", "id": d.bout["id"], "before": d.bout["winner_id"], "after": winner})
 
     async def _flip_sheet(self, d: dossier.Dossier, side: int, item: Item) -> None:
-        """Inverse la ligne, puis recalcule le bilan et la série : la fiche reste cohérente avec elle-même."""
-        fighter = d.bout[f"fighter{side}_id"]
-        line = (
-            await self._all(
-                "select id, result from arena.history where bout_id = %s and fighter_id = %s", d.bout["id"], fighter
-            )
-        )[0]
-        await self.conn.execute(
-            "update arena.history set result = %s where id = %s", [FLIP[line["result"]], line["id"]]
-        )
-        await rewrite_sheet(self.conn, fighter)
-        item.touched.append(
-            {"source": f"sheet{side}", "id": line["id"], "before": line["result"], "after": FLIP[line["result"]]}
-        )
+        """Inverse la ligne, le bilan et la série : la fiche reste cohérente avec elle-même."""
+        old = dossier.result_for(item.truth, side)
+        before, after = await sheets.write(self.conn, d.bout[f"fighter{side}_id"], d.bout["id"], FLIP[old])
+        item.touched.append({"source": f"sheet{side}", "before": before, "after": after})
 
     # --- pièges sains --------------------------------------------------------------------------------------
 
@@ -268,23 +253,6 @@ class Saboteur:
 
 def _opposite(side: str) -> str:
     return "fighter2" if side == "fighter1" else "fighter1"
-
-
-async def rewrite_sheet(conn: psycopg.AsyncConnection[Row], fighter_id: int) -> None:
-    """Recalcule le haut de la fiche depuis ses lignes. Utilisé aussi par le correcteur."""
-    lines = await (
-        await conn.execute(
-            """select result from arena.history where fighter_id = %s and result in ('W', 'L', 'D', 'NC')
-               order by date, pos desc""",
-            [fighter_id],
-        )
-    ).fetchall()
-    t = totals([x["result"] for x in lines])
-    await conn.execute(
-        """update arena.fighters set wins = %s, losses = %s, draws = %s, no_contests = %s, last_5 = %s, streak = %s
-           where id = %s""",
-        [*t.values(), fighter_id],
-    )
 
 
 async def restore() -> int:

@@ -23,7 +23,7 @@ METHODS = [
 ]
 
 
-def build(seed: int = 7, fighters: int = 900, events: int = 420) -> dict[str, int]:
+def build(seed: int = 7, fighters: int = 1800, events: int = 700) -> dict[str, int]:
     rng = random.Random(seed)  # noqa: S311 - simulation, pas de sécurité
     secret = f"demo-{seed}"
     people = [

@@ -2,13 +2,15 @@
 
 import secrets
 
+import psycopg
 from psycopg import sql
 
 from .config import ROOT, settings
-from .db import connect, run_sql_file
+from .db import Row, connect, run_sql_file
 
 SECRETS = (
-    "POSTGRES_PASSWORD AGENT_RO_PASSWORD SABOTEUR_PASSWORD CORRECTOR_PASSWORD WEB_RO_PASSWORD API_KEY MASK_SECRET"
+    "POSTGRES_PASSWORD AGENT_RO_PASSWORD SABOTEUR_PASSWORD CORRECTOR_PASSWORD WEB_RO_PASSWORD "
+    "ENGINE_PASSWORD API_KEY MASK_SECRET"
 ).split()
 
 
@@ -29,9 +31,21 @@ def write_env() -> list[str]:
 
 
 def prepare_arena() -> None:
+    """Crée la copie de travail et les rôles. À relancer après chaque import."""
     with connect() as conn:
         run_sql_file(conn, "020_arena.sql")
         run_sql_file(conn, "030_roles.sql")
-        for role in ("agent_ro", "saboteur", "corrector", "web_ro"):
-            password = sql.Literal(getattr(settings(), f"{role}_password"))
-            conn.execute(sql.SQL("alter role {} password {}").format(sql.Identifier(role), password))
+        _set_passwords(conn, "agent_ro", "saboteur", "corrector", "web_ro")
+
+
+def grant_control() -> None:
+    """Ouvre le suivi aux rôles, une fois les migrations Prisma passées."""
+    with connect() as conn:
+        run_sql_file(conn, "040_control.sql")
+        _set_passwords(conn, "engine")
+
+
+def _set_passwords(conn: psycopg.Connection[Row], *roles: str) -> None:
+    for role in roles:
+        password = sql.Literal(getattr(settings(), f"{role}_password"))
+        conn.execute(sql.SQL("alter role {} password {}").format(sql.Identifier(role), password))

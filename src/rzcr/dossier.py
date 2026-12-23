@@ -61,19 +61,23 @@ def card_vote(bout: Row) -> str | None:
 
 
 def totals_vote(sheet: Row, others: Counter[str], side: int) -> str | None:
-    """Le bilan du haut de la fiche moins les autres combats doit laisser exactement un résultat."""
+    """Le bilan du haut de la fiche moins les autres combats doit laisser exactement un résultat.
+
+    Les no contest sont souvent absents du bilan affiché : ils ne comptent que si tout le reste tombe juste.
+    """
     left = {r: (sheet[col] or 0) - others[r] for r, col in _COLUMN.items()}
-    if sorted(left.values()) != [0, 0, 0, 1]:
-        return None
-    return outcome(next(r for r, n in left.items() if n == 1), side)
+    decisive = {r: left[r] for r in ("W", "L", "D")}
+    if sorted(decisive.values()) == [0, 0, 1]:
+        return outcome(next(r for r, n in decisive.items() if n == 1), side)
+    return "no_contest" if not any(decisive.values()) and left["NC"] == 1 else None
 
 
 def seen_vote(before: str | None, after: str | None, side: int) -> str | None:
     a, b = _RECORD.match(before or ""), _RECORD.match(after or "")
     if not a or not b:
         return None
-    delta = tuple(int(y or 0) - int(x or 0) for x, y in zip(a.groups(), b.groups(), strict=True))
-    return {(1, 0, 0): f"fighter{side}", (0, 1, 0): f"fighter{3 - side}", (0, 0, 1): "draw"}.get(delta)
+    wins, losses, draws = (int(y or 0) - int(x or 0) for x, y in zip(a.groups(), b.groups(), strict=True))
+    return {(1, 0, 0): f"fighter{side}", (0, 1, 0): f"fighter{3 - side}", (0, 0, 1): "draw"}.get((wins, losses, draws))
 
 
 BOUT = """select b.*, e.name as event_name, e.country, f1.name as fighter1_name, f2.name as fighter2_name

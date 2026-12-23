@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     saboteur_password: str
     corrector_password: str
     web_ro_password: str
+    engine_password: str
 
     api_key: str
     mask_secret: str  # sert à anonymiser les noms à l'import
