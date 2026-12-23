@@ -1,0 +1,59 @@
+[project]
+name = "rzcr"
+version = "0.1.0"
+description = "RZ Control Room : des agents qui surveillent les données de RoundZero, notés par un saboteur"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "langfuse>=5.3.0",
+    "langgraph>=1.3.6",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "litellm>=1.115.0",
+    "mcp>=2.4.1",
+    "psycopg[binary,pool]>=3.3.11",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "rich>=15.0.0",
+    "typer>=0.29.5",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+rzcr = "rzcr.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rzcr"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["src"]
+venvPath = "."
+venv = ".venv"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "hypothesis>=6.177.3",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]

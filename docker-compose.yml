@@ -1,0 +1,18 @@
+name: rz-control-room
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_DB: control_room
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lance d'abord "uv run rzcr setup"}
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d control_room"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  pg:
