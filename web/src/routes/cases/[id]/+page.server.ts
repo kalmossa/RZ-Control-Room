@@ -40,10 +40,11 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 
 	const waiting = c.status === 'awaiting';
 	// L'effet de chaque réponse possible est calculé d'avance : il change dès qu'on change d'avis.
-	const effects: Record<string, Change[]> = {};
+	// null : l’API n’a pas répondu. On ne le confond jamais avec « rien ne change ».
+	const effects: Record<string, Change[] | null> = {};
 	if (waiting) {
 		const found = await Promise.all(RESULTS.map((r) => call<Change[]>(`/cases/${c.boutId}/preview?result=${r}`)));
-		found.forEach((answer, i) => (effects[RESULTS[i]] = answer.ok ? answer.data : []));
+		found.forEach((answer, i) => (effects[RESULTS[i]] = answer.ok ? answer.data : null));
 	}
 	const secret = waiting ? null : await call<{ kind: string; truth: string } | null>(`/cases/${c.id}/reveal`);
 

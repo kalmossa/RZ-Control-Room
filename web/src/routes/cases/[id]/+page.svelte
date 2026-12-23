@@ -12,6 +12,8 @@
 	const proposed = $derived(data.final && data.final !== 'undetermined' ? data.final : '');
 	let picked = $derived(form?.result || proposed);
 	let sending = $state(false);
+	const effect = $derived(picked ? data.effects[picked] : null);
+	const offline = $derived(Object.values(data.effects).every((x) => !x));
 
 	const choices = $derived([
 		{ value: 'fighter1', name: `${bout.fighter1_name} a gagné` },
@@ -102,15 +104,15 @@
 		</fieldset>
 		{#if picked}
 			<h3>Ce qui changera dans la base</h3>
-			<Changes changes={data.effects[picked] ?? []} {bout} />
+			{#if effect}<Changes changes={effect} {bout} />{:else}<p class="error" role="alert">Impossible à calculer : l’API ne répond pas.</p>{/if}
 		{/if}
 		<div class="fields">
 			<label>Pourquoi ?<textarea name="reason" rows="2" maxlength="1000" value={form?.reason ?? ''}></textarea></label>
 			<label>Ton nom<input name="decided_by" maxlength="80" autocomplete="name" value={data.me} /></label>
 		</div>
 		<div class="buttons">
-			<button class="button main" name="verdict" value="fix" disabled={sending || !picked}>Corriger la base</button>
-			<button class="button" name="verdict" value="reject" disabled={sending}>Laisser tel quel</button>
+			<button class="button main" name="verdict" value="fix" disabled={sending || !effect}>Corriger la base</button>
+			<button class="button" name="verdict" value="reject" disabled={sending || offline}>Laisser tel quel</button>
 		</div>
 	</form>
 {:else}

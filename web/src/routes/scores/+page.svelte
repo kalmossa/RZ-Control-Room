@@ -65,13 +65,14 @@
 				{#if licence}
 					<p class="licence">
 						<span class="dots" aria-hidden="true">{#each Array(12) as _, i (i)}<i class={{ on: i < licence.points }}></i>{/each}</span>
-						<b>{licence.points} points sur 12{licence.granted ? ', peut agir seul' : ''}</b>
+						<b>{licence.points} {licence.points > 1 ? 'points' : 'point'} sur 12{licence.granted ? ', autonomie méritée' : ''}</b>
 						<span class="soft">{licence.reason}</span>
 					</p>
 				{/if}
 			</li>
 		{/each}
 	</ul>
+	<p class="soft lead">Le permis dit si un concurrent mériterait d’agir seul. Aujourd’hui, une personne valide toujours.</p>
 
 	{#if run.metrics.calibration}
 		{const k = $derived(run.metrics.calibration)}
