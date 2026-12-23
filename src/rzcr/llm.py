@@ -1,0 +1,94 @@
+"""L'accès aux modèles, par LiteLLM : le même code pour Gemini, Claude, GPT ou un modèle local."""
+
+import asyncio
+import json
+import os
+import time
+from typing import Any, Protocol
+
+from pydantic import BaseModel
+
+from .config import settings
+
+
+class ToolCall(BaseModel):
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class Reply(BaseModel):
+    message: dict[str, Any]  # renvoyé tel quel au tour suivant : certains modèles y glissent des signatures
+    tool_calls: list[ToolCall]
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0
+
+
+class Brain(Protocol):
+    async def __call__(
+        self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], force: str | None = None
+    ) -> Reply: ...
+
+
+class Pace:
+    """Espace les appels pour rester sous la limite du fournisseur."""
+
+    def __init__(self, per_minute: int):
+        self.gap = 60 / max(per_minute, 1)
+        self.next = 0.0
+        self.lock = asyncio.Lock()
+
+    async def wait(self) -> None:
+        async with self.lock:
+            now = time.monotonic()
+            pause = max(0.0, self.next - now)
+            self.next = max(now, self.next) + self.gap
+        if pause:
+            await asyncio.sleep(pause)
+
+
+class LiteLLMBrain:
+    def __init__(self) -> None:
+        os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+        import litellm as library  # import lent, inutile aux règles et aux tests
+
+        litellm: Any = library
+        litellm.telemetry = False
+        litellm.drop_params = True
+        litellm.suppress_debug_info = True
+        self.litellm = litellm
+        self.pace = Pace(settings().llm_rpm)
+
+    async def __call__(
+        self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], force: str | None = None
+    ) -> Reply:
+        await self.pace.wait()
+        choice: Any = {"type": "function", "function": {"name": force}} if force else "auto"
+        response = await self.litellm.acompletion(
+            model=model, messages=messages, tools=tools, tool_choice=choice, num_retries=4, timeout=90
+        )
+        message = response.choices[0].message
+        usage = response.usage
+        try:
+            cost = self.litellm.completion_cost(completion_response=response, model=model)
+        except Exception:  # modèle local ou trop récent pour la grille de prix
+            cost = 0.0
+        return Reply(
+            message=message.model_dump(exclude_none=True),
+            tool_calls=[
+                ToolCall(id=c.id, name=c.function.name, arguments=_parse(c.function.arguments))
+                for c in message.tool_calls or []
+            ],
+            tokens_in=usage.prompt_tokens,
+            tokens_out=usage.completion_tokens,
+            cost_usd=cost,
+        )
+
+
+def _parse(raw: str | None) -> dict[str, Any]:
+    try:
+        value = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
