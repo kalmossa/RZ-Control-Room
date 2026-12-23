@@ -256,9 +256,34 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
                     "cascade": 0.0 if d and rules.conclusive(d) else total,
                 },
                 trace=first["trace_id"] if first else None,
+                bout_id=i["bout_id"],
+                case_id=str(case["id"]) if case and case["status"] not in ("open", "awaiting") else None,
             )
         )
     return found
+
+
+async def terrain(run_id: UUID) -> list[dict[str, Any]] | None:
+    """Tous les combats d'une partie, dans l'ordre où ils ont été cachés, et leur sort chez chaque concurrent."""
+    async with aconnect("engine") as conn:
+        game = await (
+            await conn.execute(
+                """select g.id, g.perimeter from control.runs r join control.games g on g.id = r.game_id
+                   where r.id = %s and r.status = 'done'""",
+                [run_id],
+            )
+        ).fetchone()
+    if game is None:
+        return None
+    cases = {c["bout_id"]: c for c in await judged(run_id, game["id"])}
+    played = [n for n in CONTENDERS if any(n in c["answers"] for c in cases.values())]
+    return [
+        {"kind": c["kind"], "sabotage": c["is_sabotage"], "case_id": c["case_id"],
+         "fate": {n: scoring.outcome(c, n) for n in played}}
+        if (c := cases.get(bout))
+        else {"kind": "ordinaire", "sabotage": False, "case_id": None, "fate": {}}
+        for bout in game["perimeter"]
+    ]  # fmt: skip
 
 
 async def _grade(run_id: UUID, game: UUID) -> dict[str, Any]:

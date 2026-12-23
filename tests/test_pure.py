@@ -80,7 +80,8 @@ def test_licence_is_earned_over_time_and_lost_at_once():
 def judged(answer, *, sabotage=True, opened=True, kind="carte", lie="fighter2"):
     return scoring.Judged(
         kind=kind, is_sabotage=sabotage, truth="fighter1", lie=lie, opened=opened,
-        answers={"duo": answer} if opened else {}, confidence=None, cost={"duo": 0.01}, trace=None,
+        answers={"duo": answer} if opened else {}, confidence=None, cost={"duo": 0.01},
+        trace=None, bout_id=1, case_id=None,
     )  # fmt: skip
 
 

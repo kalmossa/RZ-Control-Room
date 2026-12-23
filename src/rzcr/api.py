@@ -6,6 +6,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from langgraph.types import Command
@@ -130,6 +131,15 @@ async def reveal(case_id: str) -> dict[str, Any] | None:
                 [case_id],
             )
         ).fetchone()
+
+
+@app.get("/runs/{run_id}/terrain", dependencies=[Depends(allowed)])
+async def terrain(run_id: UUID) -> list[dict[str, Any]]:
+    """Où étaient les pièges, une fois la partie finie."""
+    found = await engine.terrain(run_id)
+    if found is None:
+        raise HTTPException(404, "partie inconnue ou pas finie")
+    return found
 
 
 @app.get("/journal", dependencies=[Depends(allowed)])
