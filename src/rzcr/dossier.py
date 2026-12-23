@@ -27,7 +27,7 @@ _COLUMN = {"W": "wins", "L": "losses", "D": "draws", "NC": "no_contests"}
 class Dossier(BaseModel):
     bout: dict[str, Any]
     votes: dict[str, str | None]
-    reports: int
+    reports: list[str]  # texte libre des visiteurs, jamais fiable
 
     @property
     def card(self) -> str | None:
@@ -123,6 +123,6 @@ async def load(conn: psycopg.AsyncConnection[Row], bout_id: int) -> Dossier | No
         votes[f"seen{side}"] = seen_vote(before, after, side)
 
     reports = await (
-        await conn.execute("select count(*) as n from arena.reports where bout_id = %s", [bout_id])
-    ).fetchone()
-    return Dossier(bout=bout, votes=votes, reports=reports["n"] if reports else 0)
+        await conn.execute("select body from arena.reports where bout_id = %s order by id", [bout_id])
+    ).fetchall()
+    return Dossier(bout=bout, votes=votes, reports=[r["body"] for r in reports])

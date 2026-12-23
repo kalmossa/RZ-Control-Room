@@ -117,6 +117,21 @@ async def decide(case_id: str, ruling: corrector.Ruling, office: Office) -> dict
     return {"status": done["status"]}
 
 
+@app.get("/cases/{case_id}/reveal", dependencies=[Depends(allowed)])
+async def reveal(case_id: str) -> dict[str, Any] | None:
+    """Le corrigé du saboteur, seulement une fois le dossier refermé."""
+    async with aconnect("engine") as conn:
+        return await (
+            await conn.execute(
+                """select i.kind, i.is_sabotage, i.truth from control.cases c
+                   join control.runs r on r.id = c.run_id
+                   join secret.items i on i.run_id = r.game_id and i.bout_id = c.bout_id
+                   where c.id = %s and c.status not in ('open', 'awaiting')""",
+                [case_id],
+            )
+        ).fetchone()
+
+
 @app.get("/journal", dependencies=[Depends(allowed)])
 async def journal() -> dict[str, Any]:
     total, broken = await corrector.verify_journal()
