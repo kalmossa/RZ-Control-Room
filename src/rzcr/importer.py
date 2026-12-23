@@ -21,7 +21,7 @@ def restore_dump(dump: Path) -> None:
     command = ["docker", "compose", "exec", "-T", "postgres", "pg_restore", "--no-owner", "--no-acl"]
     command += [arg for table in TABLES for arg in ("-t", table)]
     with dump.open("rb") as source:
-        subprocess.run([*command, "-U", "owner", "-d", "control_room"], stdin=source, cwd=ROOT, check=True)  # noqa: S603
+        subprocess.run([*command, "-U", "owner", "-d", settings().db_name], stdin=source, cwd=ROOT, check=True)  # noqa: S603
 
 
 def drop_staging(conn: psycopg.Connection[Row]) -> None:
