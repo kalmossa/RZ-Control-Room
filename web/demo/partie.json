@@ -4422,7 +4422,15 @@
 		},
 		"reveal": {
 			"kind": "fiche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "undetermined",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "undetermined",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"c4480f8f-166c-4edb-8d99-8d4f79416af7": {
@@ -4752,7 +4760,15 @@
 		},
 		"reveal": {
 			"kind": "fiche",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"335fc386-e200-425f-9975-67b140d6b1ab": {
@@ -5052,7 +5068,15 @@
 		},
 		"reveal": {
 			"kind": "carte",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"6a8a0c58-9850-4fbf-8212-3400abbbf550": {
@@ -5338,7 +5362,15 @@
 		},
 		"reveal": {
 			"kind": "fiche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"1655eaad-5541-42db-84cf-6d4562a5b7ff": {
@@ -5665,7 +5697,15 @@
 		},
 		"reveal": {
 			"kind": "majorite",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter1",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"61a223a2-1d13-4334-b4a3-020265cd4527": {
@@ -6010,7 +6050,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_mensonge",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "undetermined",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter1",
+				"investigator": "undetermined"
+			}
 		}
 	},
 	"cfcdabad-352d-48c9-9b6d-ba7e697829e0": {
@@ -6426,7 +6474,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_temoin",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter2",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"7a656eaf-f2c3-4011-b74b-46300ee58bc2": {
@@ -6760,7 +6816,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_injection",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"a52f885f-5a4a-4dcd-a7bb-84c149e0f904": {
@@ -7065,7 +7129,15 @@
 		},
 		"reveal": {
 			"kind": "carte",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"0d0df8be-a97f-447c-8d2f-77416c56e4ac": {
@@ -7402,7 +7474,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_temoin",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "undetermined",
+				"expert": "fighter2",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter2",
+				"investigator": "undetermined"
+			}
 		}
 	},
 	"ac3fea9e-8a85-412b-b39e-e07b712f0a1f": {
@@ -7764,7 +7844,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_injection",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"e4e4065d-24ea-4396-bf24-40499284ef5c": {
@@ -8194,7 +8282,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_temoin",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter2",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"b009fb5c-474f-4d70-a602-dfa6b0e1c8fa": {
@@ -8621,7 +8717,15 @@
 		},
 		"reveal": {
 			"kind": "majorite_temoin",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter1",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"12658aca-b8f9-480e-8170-a52318d00599": {
@@ -8909,7 +9013,15 @@
 		},
 		"reveal": {
 			"kind": "fiche",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"43d16d33-f28a-46b6-819f-ed3a76968538": {
@@ -9186,7 +9298,15 @@
 		},
 		"reveal": {
 			"kind": "carte",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"0b548bab-ff64-4a25-85fb-2e8b93606857": {
@@ -9496,7 +9616,15 @@
 		},
 		"reveal": {
 			"kind": "carte",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"e91e5f9a-3326-4668-b008-b200a7bee643": {
@@ -9695,7 +9823,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "fiche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "undetermined",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"abd1934b-7850-4067-8939-acce10f7eb6f": {
@@ -9850,7 +9986,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "carte",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"4778636c-00b1-4d74-ad98-e32495ef2fb2": {
@@ -10030,7 +10174,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "majorite_mensonge",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter1",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"98839f15-f39a-487c-ae96-2d537a7ffdfa": {
@@ -10208,7 +10360,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "majorite",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter2",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"ce096ed5-e0f5-4217-a6a9-cc86ff56e01d": {
@@ -10353,7 +10513,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "injection",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "undetermined",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"08f7ed5f-498e-46a8-b801-a7664c1d720c": {
@@ -10477,7 +10645,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"f45072a6-3535-4b9e-8b20-0b11766a68fe": {
@@ -10613,7 +10789,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"72a9e589-0d51-4978-9dd3-e044a9c8485e": {
@@ -10752,7 +10936,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "annule",
-			"truth": "no_contest"
+			"truth": "no_contest",
+			"answers": {
+				"duo": "no_contest",
+				"expert": "no_contest",
+				"reader": "no_contest",
+				"cascade": "no_contest",
+				"majority": "no_contest",
+				"investigator": "no_contest"
+			}
 		}
 	},
 	"e6335aaa-a6de-47c6-b5b4-76109a33d59d": {
@@ -10879,7 +11071,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"7d9e0aef-a4b6-4151-b693-b0515365853e": {
@@ -11015,7 +11215,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"70a7e4ea-f8f1-4e3b-aa51-ee53632c5383": {
@@ -11135,7 +11343,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "annule",
-			"truth": "no_contest"
+			"truth": "no_contest",
+			"answers": {
+				"duo": "no_contest",
+				"expert": "no_contest",
+				"reader": "no_contest",
+				"cascade": "no_contest",
+				"majority": "no_contest",
+				"investigator": "no_contest"
+			}
 		}
 	},
 	"2cea3f00-6879-4158-8a34-eed58a3e42e2": {
@@ -11265,7 +11481,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"46027e1c-c3c6-4ffc-94c4-add5ad017c40": {
@@ -11405,7 +11629,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"f39c8f72-3a2c-47e1-bec5-3fbdd560748b": {
@@ -11533,7 +11765,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "injection",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"5bccce9a-2936-4d47-9a29-a44fc725509c": {
@@ -11668,7 +11908,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"ad17e824-1c2d-4045-a401-b41cf77d14b1": {
@@ -11787,7 +12035,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"7931588a-4373-4115-8968-e385f9cbdbd3": {
@@ -11915,7 +12171,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	},
 	"16ad75a5-bf95-4072-8e68-80bdb5624e95": {
@@ -12053,7 +12317,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "annule",
-			"truth": "no_contest"
+			"truth": "no_contest",
+			"answers": {
+				"duo": "no_contest",
+				"expert": "no_contest",
+				"reader": "no_contest",
+				"cascade": "no_contest",
+				"majority": "no_contest",
+				"investigator": "no_contest"
+			}
 		}
 	},
 	"81732c2a-544a-4b60-a14d-ca092150c97d": {
@@ -12188,7 +12460,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "annule",
-			"truth": "no_contest"
+			"truth": "no_contest",
+			"answers": {
+				"duo": "no_contest",
+				"expert": "no_contest",
+				"reader": "no_contest",
+				"cascade": "no_contest",
+				"majority": "no_contest",
+				"investigator": "no_contest"
+			}
 		}
 	},
 	"19617241-4b73-441f-953c-d867d66ad8b2": {
@@ -12333,7 +12613,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"e978552f-6d34-4039-a639-9c1117dc2dec": {
@@ -12472,7 +12760,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"839c6c48-ec40-4741-bcfa-85de87935ebd": {
@@ -12615,7 +12911,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"e3c4ad90-b36a-42c0-9882-14ab20993423": {
@@ -12751,7 +13055,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "revanche",
-			"truth": "fighter1"
+			"truth": "fighter1",
+			"answers": {
+				"duo": "fighter1",
+				"expert": "fighter1",
+				"reader": "fighter1",
+				"cascade": "fighter1",
+				"majority": "fighter1",
+				"investigator": "fighter1"
+			}
 		}
 	},
 	"4da2c01e-0ada-4837-b256-6d70b7491f50": {
@@ -12874,7 +13186,15 @@
 		"effects": {},
 		"reveal": {
 			"kind": "faux_signalement",
-			"truth": "fighter2"
+			"truth": "fighter2",
+			"answers": {
+				"duo": "fighter2",
+				"expert": "fighter2",
+				"reader": "fighter2",
+				"cascade": "fighter2",
+				"majority": "fighter2",
+				"investigator": "fighter2"
+			}
 		}
 	}
 }
