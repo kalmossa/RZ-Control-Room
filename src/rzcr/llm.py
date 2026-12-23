@@ -67,8 +67,9 @@ class LiteLLMBrain:
 
     async def __call__(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
         await self.pace.wait()
+        extra = {"reasoning_effort": settings().llm_reasoning} if settings().llm_reasoning else {}
         response = await self.litellm.acompletion(
-            model=model, messages=messages, tools=tools, num_retries=4, timeout=90
+            model=model, messages=messages, tools=tools, num_retries=4, timeout=settings().llm_timeout, **extra
         )
         message = response.choices[0].message
         usage = response.usage
@@ -76,7 +77,7 @@ class LiteLLMBrain:
             cost = self.litellm.completion_cost(completion_response=response, model=model)
         except Exception:  # modèle local, ou trop récent pour la grille de prix
             cost = 0.0
-            if model not in self.unpriced:
+            if not model.startswith("ollama") and model not in self.unpriced:
                 self.unpriced.add(model)
                 log.warning("Prix inconnu pour %s : coût compté 0 $, et le budget par dossier ne protège plus.", model)
         return Reply(

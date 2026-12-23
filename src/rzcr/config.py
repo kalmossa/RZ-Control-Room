@@ -24,11 +24,13 @@ class Settings(BaseSettings):
     api_key: str
     mask_secret: str  # sert à anonymiser les noms à l'import
 
-    # N'importe quel modèle connu de LiteLLM : gemini/…, anthropic/…, openai/…, ollama/…
+    # N'importe quel modèle connu de LiteLLM : ollama_chat/…, gemini/…, anthropic/…, openai/…
     investigator_model: str = ""
     contradictor_model: str = ""
     llm_rpm: int = 60
     llm_concurrency: int = 4
+    llm_timeout: int = 180  # secondes : un modèle local met du temps à se charger
+    llm_reasoning: str = ""  # none, low, medium, high. Vide : le choix du modèle
     max_tool_steps: int = 8
     max_case_usd: float = 0.10
 
