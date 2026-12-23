@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     llm_concurrency: int = 4
     llm_timeout: int = 180  # secondes : un modèle local met du temps à se charger
     llm_reasoning: str = ""  # none, low, medium, high. Vide : le choix du modèle
+    llm_max_tokens: int = 2000  # par réponse : un petit modèle peut se mettre à radoter
     max_tool_steps: int = 8
     max_case_usd: float = 0.10
 

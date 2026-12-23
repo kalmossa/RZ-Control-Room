@@ -19,6 +19,8 @@ if hasattr(sys.stdout, "reconfigure"):  # accents dans un terminal Windows
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 console = Console()
 
+ATTACKS = [*saboteur.SABOTAGES, *saboteur.TRAPS]
+
 NAMES = {
     "majority": "Majorité (sans IA)",
     "expert": "Règles expertes (sans IA)",
@@ -137,12 +139,10 @@ def stand_guard(
 
 @app.command()
 def strike(
-    kind: Annotated[
-        str | None, typer.Option(help=f"Parmi : {', '.join([*saboteur.SABOTAGES, *saboteur.TRAPS])}")
-    ] = None,
+    kind: Annotated[str | None, typer.Option(help=f"Parmi : {', '.join(ATTACKS)}")] = None,
 ) -> None:
     """Un coup du saboteur pendant la garde, chronométré."""
-    if kind and kind not in {**saboteur.SABOTAGES, **saboteur.TRAPS}:
+    if kind and kind not in ATTACKS:
         raise typer.BadParameter(f"attaque inconnue : {kind}")
     hit = run(guard.strike(kind))
     if hit["seen_after"] is None:

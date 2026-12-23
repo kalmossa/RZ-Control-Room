@@ -61,6 +61,8 @@ class LiteLLMBrain:
         litellm.telemetry = False
         litellm.drop_params = True
         litellm.suppress_debug_info = True
+        for noisy in ("LiteLLM", "httpx"):  # une ligne par appel, soit 300 par partie
+            logging.getLogger(noisy).setLevel(logging.WARNING)
         self.litellm = litellm
         self.pace = Pace(settings().llm_rpm)
         self.unpriced = set[str]()
@@ -69,7 +71,13 @@ class LiteLLMBrain:
         await self.pace.wait()
         extra = {"reasoning_effort": settings().llm_reasoning} if settings().llm_reasoning else {}
         response = await self.litellm.acompletion(
-            model=model, messages=messages, tools=tools, num_retries=4, timeout=settings().llm_timeout, **extra
+            model=model,
+            messages=messages,
+            tools=tools,
+            num_retries=4,
+            timeout=settings().llm_timeout,
+            max_tokens=settings().llm_max_tokens,
+            **extra,
         )
         message = response.choices[0].message
         usage = response.usage

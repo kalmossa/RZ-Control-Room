@@ -53,7 +53,7 @@ async def test_a_change_waits_when_nobody_carries_it():
 
 def test_nobody_can_wipe_their_tracks():
     for role in ("saboteur", "corrector", "agent_ro"):
-        with connect(role) as conn, pytest.raises(Exception, match="permission denied|read-only"):
+        with connect(role) as conn, pytest.raises(Exception, match=r"permission denied|read-only"):
             conn.execute("delete from arena.changes")
     with connect("saboteur") as conn:
         conn.execute("update arena.bouts set winner_id = fighter1_id where id = (select min(id) from arena.bouts where winner_id = fighter2_id)")  # fmt: skip  # noqa: E501
