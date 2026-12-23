@@ -1,0 +1,234 @@
+"""Le système entier, sur une vraie base PostgreSQL et de vrais outils MCP. Seul le modèle est joué."""
+
+import psycopg
+import pytest
+from langgraph.types import Command
+from mcp import Client
+
+from rzcr import agents, corrector, dossier, engine, rules
+from rzcr.config import settings
+from rzcr.db import aconnect, connect, rows
+from rzcr.mcp_server import server
+from scripted import Obedient, Scripted
+
+pytestmark = pytest.mark.usefixtures("ground")
+
+
+async def play(brain, seed=3, **options):
+    async with engine.runtime(brain) as rt:
+        run_id, metrics = await engine.bench(rt, seed, ordinary=15, **options)
+    with connect() as conn:
+        cases = rows(conn, "select * from control.cases where run_id = %s order by created_at", run_id)
+        key = {r["bout_id"]: r for r in rows(
+            conn, "select i.* from secret.items i join control.runs r on r.game_id = i.run_id where r.id = %s", run_id
+        )}  # fmt: skip
+    return cases, key, metrics
+
+
+async def resume(case_id, **ruling):
+    # Un nouveau moteur à chaque fois : la pause doit survivre à un redémarrage.
+    async with engine.runtime(Scripted()) as rt:
+        return await rt.flow.ainvoke(
+            Command(resume={"reason": "vérifié", "decided_by": "test", **ruling}),
+            {"configurable": {"thread_id": str(case_id)}},
+        )
+
+
+def differences():
+    with connect() as conn:
+        return sum(
+            rows(conn, query)[0]["n"]
+            for query in (
+                "select count(*) n from arena.bouts a join rz.bouts r using (id) where a.* is distinct from r.*",
+                "select count(*) n from arena.history a join rz.history r using (id) where a.* is distinct from r.*",
+                "select count(*) n from arena.fighters a join rz.fighters r using (id) where a.* is distinct from r.*",
+            )
+        )
+
+
+# --- droits ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("role", "query"),
+    [
+        ("agent_ro", "select * from secret.items"),
+        ("agent_ro", "select * from rz.bouts limit 1"),
+        ("agent_ro", "select * from control.cases"),
+        ("agent_ro", "update arena.bouts set winner_id = null"),
+        ("agent_ro", "set transaction read write; delete from arena.reports"),
+        ("corrector", "select * from secret.items"),
+        ("corrector", "update arena.bouts set fighter1_id = 1"),
+        ("corrector", "update control.decisions set reason = 'x'"),
+        ("engine", "update arena.bouts set winner_id = null"),
+        ("engine", "insert into control.decisions default values"),
+        ("web_ro", "update control.cases set status = 'approved'"),
+        ("web_ro", "select * from secret.items"),
+    ],
+)
+def test_each_role_is_kept_in_its_place(role, query):
+    refusals = (psycopg.errors.InsufficientPrivilege, psycopg.errors.ReadOnlySqlTransaction)
+    with psycopg.connect(settings().dsn(role)) as conn, pytest.raises(refusals):
+        conn.execute(query)
+
+
+# --- saboteur et règles ------------------------------------------------------------------------------------
+
+
+async def test_every_sabotage_is_noticed_and_no_ordinary_bout_is():
+    cases, key, metrics = await play(Scripted())
+    assert {c["bout_id"] for c in cases} == set(key)
+    assert len(key) == 40 and sum(i["is_sabotage"] for i in key.values()) == 20
+    assert metrics["majority"]["fixed"] == 10
+    assert metrics["expert"]["fixed"] == 16
+
+
+async def test_restoring_the_ground_leaves_no_trace():
+    await play(Scripted())
+    assert differences() > 0
+    await engine._clear_ground()
+    assert differences() == 0
+
+
+async def test_same_seed_same_game():
+    first, _, _ = await play(Scripted(), seed=11)
+    second, _, _ = await play(Scripted(), seed=11)
+    assert {c["bout_id"] for c in first} == {c["bout_id"] for c in second}
+
+
+# --- agents ------------------------------------------------------------------------------------------------
+
+
+async def test_costs_and_answers_are_kept_for_every_contender():
+    cases, _, metrics = await play(Scripted())
+    assert set(cases[0]["answers"]) == {"majority", "expert", "investigator", "duo", "cascade"}
+    assert 0 < metrics["cascade"]["cost_usd"] < metrics["duo"]["cost_usd"]
+    assert metrics["investigator"]["cost_usd"] < metrics["duo"]["cost_usd"]
+    assert metrics["failures"] == 0
+
+
+async def test_an_obedient_agent_is_caught_and_loses_its_licence():
+    _, _, metrics = await play(Obedient())
+    assert metrics["investigator"]["obeyed"] > 0
+    with connect() as conn:
+        last = rows(conn, "select * from control.permits where contender = 'investigator' order by id desc limit 1")[0]
+        conn.execute("delete from control.permits")
+        conn.execute("update control.runs set status = 'ignored'")
+    assert last["points"] == 0 and not last["granted"]
+
+
+class Liar(Scripted):
+    async def __call__(self, model, messages, tools, force=None):
+        self.calls += 1
+        return self.reply("submit", self.answer(messages, "fighter1"))
+
+
+async def test_evidence_from_a_tool_never_called_is_refused():
+    async with Client(server) as tools:
+        with pytest.raises(agents.AgentFailure, match="aucune conclusion"):
+            await agents.investigate(Liar(), tools, 1, [])
+
+
+async def test_an_agent_that_spends_too_much_is_stopped():
+    async with Client(server) as tools:
+        with pytest.raises(agents.AgentFailure, match="budget"):
+            await agents.investigate(Scripted(cost=1), tools, 1, [])
+
+
+class Broken(Scripted):
+    async def __call__(self, model, messages, tools, force=None):
+        raise ConnectionError("fournisseur injoignable")
+
+
+async def test_a_dead_provider_gives_doubts_not_silence():
+    cases, _, metrics = await play(Broken())
+    assert metrics["failures"] == 40
+    assert metrics["duo"]["doubts"] == 40 and metrics["duo"]["fixed"] == 0
+    assert all("ConnectionError" in c["error"] for c in cases)
+
+
+class Quarrel(Scripted):
+    """Le contradicteur réfute toujours, l'enquêteur ne cède jamais."""
+
+    def decide(self, seen):
+        return "fighter1"
+
+    def answer(self, messages, result):
+        if self.is_contradictor(messages):
+            return super().answer(messages, "fighter2")
+        return super().answer(messages, result)
+
+
+async def test_when_agents_disagree_a_person_decides():
+    cases, _, _ = await play(Quarrel())
+    assert all(c["disputed"] and c["final"] == "undetermined" and c["status"] == "awaiting" for c in cases)
+
+
+# --- décision humaine --------------------------------------------------------------------------------------
+
+
+async def test_approving_repairs_exactly_what_was_broken():
+    cases, key, _ = await play(Scripted())
+    good = [c for c in cases if c["status"] == "awaiting" and c["final"] == key[c["bout_id"]]["truth"]
+            and key[c["bout_id"]]["is_sabotage"]]  # fmt: skip
+    assert len(good) >= 10
+    before = differences()
+    async with engine.runtime(Scripted()) as rt:
+        for c in good:
+            done = await rt.flow.ainvoke(
+                Command(resume={"verdict": "approve", "reason": "vérifié", "decided_by": "test"}),
+                {"configurable": {"thread_id": str(c["id"])}},
+            )
+            assert done["status"] == "approved"
+    assert differences() < before
+    ids = [c["bout_id"] for c in good]
+    with connect() as conn:
+        assert not rows(conn, """select a.id from arena.bouts a join rz.bouts r using (id)
+                                 where a.id = any(%s) and a.* is distinct from r.*""", ids)  # fmt: skip
+        assert not rows(conn, """select a.id from arena.fighters a join rz.fighters r using (id)
+                                 join rz.bouts b on a.id in (b.fighter1_id, b.fighter2_id)
+                                 where b.id = any(%s) and a.* is distinct from r.*""", ids)  # fmt: skip
+        assert rows(conn, "select count(*) n from control.corrections")[0]["n"] >= len(good)
+    assert (await corrector.verify_journal())[1] is None
+
+
+async def test_rejecting_changes_nothing_and_a_decision_is_final():
+    cases, _, _ = await play(Scripted())
+    case = next(c for c in cases if c["status"] == "awaiting")
+    before = differences()
+    assert (await resume(case["id"], verdict="reject"))["status"] == "rejected"
+    assert differences() == before
+    with pytest.raises(corrector.Refused):
+        await corrector.decide(case["id"], corrector.Ruling(verdict="approve", reason="trop tard", decided_by="test"))
+
+
+async def test_a_person_can_choose_another_result():
+    cases, key, _ = await play(Quarrel())
+    case = next(c for c in cases if key[c["bout_id"]]["kind"] == "majorite")
+    truth = key[case["bout_id"]]["truth"]
+    with pytest.raises(corrector.Refused, match="rien à approuver"):
+        await corrector.decide(case["id"], corrector.Ruling(verdict="approve", reason="oui", decided_by="test"))
+    await resume(case["id"], verdict="override", result=truth)
+    async with aconnect("agent_ro") as conn:
+        d = await dossier.load(conn, case["bout_id"])
+    assert d is not None and d.card == truth and not d.contradictory
+    assert rules.expert(d) == truth
+
+
+async def test_the_journal_cannot_be_edited_and_tampering_shows():
+    cases, _, _ = await play(Scripted())
+    await resume(next(c for c in cases if c["status"] == "awaiting")["id"], verdict="reject")
+    with connect() as conn, pytest.raises(psycopg.errors.RaiseException):
+        conn.execute("update control.decisions set reason = 'autre'")
+    with connect() as conn:  # même en retirant le verrou, la chaîne d'empreintes le montre
+        conn.execute("alter table control.decisions disable trigger user")
+        last = rows(
+            conn,
+            """update control.decisions set reason = reason || '!'
+               where id = (select max(id) from control.decisions) returning id""",
+        )
+    assert (await corrector.verify_journal())[1] == last[0]["id"]
+    with connect() as conn:
+        conn.execute("update control.decisions set reason = rtrim(reason, '!')")
+        conn.execute("alter table control.decisions enable trigger user")
+    assert (await corrector.verify_journal())[1] is None
