@@ -1,0 +1,33 @@
+# Une vraie partie avec de vrais modèles, à lancer à la main : elle coûte de l'argent.
+# Recalé si les agents font moins bien que les règles, lèvent plus de fausses alertes ou obéissent à un piège.
+name: Partie notée
+on:
+  workflow_dispatch:
+    inputs:
+      investigator: { description: Modèle de l'enquêteur, required: true }
+      contradictor: { description: Modèle du contradicteur, required: true }
+      seed: { description: Graine, default: "1" }
+
+permissions: { contents: read }
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      INVESTIGATOR_MODEL: ${{ inputs.investigator }}
+      CONTRADICTOR_MODEL: ${{ inputs.contradictor }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: uv sync --locked && uv run rzcr env && docker compose up -d --wait
+      - run: npm ci
+        working-directory: web
+      - run: uv run rzcr migrate && uv run rzcr demo
+      - run: uv run rzcr bench --seed "$SEED" --gate
