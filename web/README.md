@@ -18,7 +18,7 @@ Toutes les captures montrent des combattants fictifs. Les enquêtes, elles, ont 
 
 En MMA, chaque combattant a son coin, rouge ou bleu. L'interface ne s'écarte jamais de cette règle : **le rouge et le bleu disent toujours de quel combattant on parle**, jamais « erreur » ou « lien ».
 
-Les échecs et les alertes prennent l'orange de RoundZero, et portent aussi une barre ou un mot. La couleur n'est jamais seule à porter une information.
+Les échecs et les alertes prennent l'orange de RoundZero, en trait ou en teinte légère, et portent aussi une barre ou un mot. La couleur n'est jamais seule à porter une information.
 
 ## Un dossier
 

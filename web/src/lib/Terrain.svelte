@@ -51,7 +51,7 @@
 	.calm { border: 2px solid var(--soft); }
 	.fixed { background: var(--good); }
 	.doubt { background: var(--doubt); }
-	.fooled, .false_alarm, .missed { background: var(--bad); }
+	.fooled, .false_alarm, .missed { background: var(--brand); }
 	/* La couleur ne porte jamais seule l'information : les échecs ont aussi une barre. */
 	.fooled, .false_alarm, .missed { background-image: linear-gradient(135deg, transparent 44%, #17181a 44% 56%, transparent 56%); }
 </style>

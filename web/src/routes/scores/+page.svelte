@@ -137,7 +137,7 @@
 	.bar span { flex-basis: 0; display: grid; place-items: center; white-space: nowrap; overflow: hidden; font-weight: 500; }
 	.good { background: var(--good); color: var(--ground); }
 	.doubt { background: var(--doubt); color: light-dark(#17181a, #fff); }
-	.bad { background: var(--bad); color: #17181a; }
+	.bad { background: var(--bad); box-shadow: inset 0 -4px var(--brand); }
 	dl { display: flex; flex-wrap: wrap; gap: 8px 36px; margin-top: 12px; }
 	dt { font-size: 14px; color: var(--soft); }
 	dd { font-weight: 500; }
@@ -149,5 +149,5 @@
 	section { margin-top: 44px; max-width: 1100px; }
 	td, th { min-width: 96px; }
 	td:first-child { min-width: 220px; }
-	.short { padding: 2px 8px; margin-left: -8px; background: var(--bad); color: #17181a; border-radius: 2px; }
+	.short { padding: 2px 8px; margin-left: -8px; background: var(--bad); box-shadow: inset 0 -2px var(--brand); border-radius: 2px; }
 </style>
