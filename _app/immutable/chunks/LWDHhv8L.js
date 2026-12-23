@@ -1,0 +1,1 @@
+var e=(e,t)=>e,t=e(`fr-FR`,`en-GB`);export{e as n,t};
