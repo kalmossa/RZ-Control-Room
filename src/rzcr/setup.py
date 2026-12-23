@@ -55,6 +55,7 @@ def grant_control() -> None:
             return  # première installation : `demo` ou `import` s'en chargera
         run_sql_file(conn, "040_control.sql")
         run_sql_file(conn, "050_memory.sql")
+        run_sql_file(conn, "060_changes.sql")
         _set_passwords(conn, "engine")
 
 
