@@ -1,0 +1,146 @@
+"""La ligne de commande : `uv run rzcr --help`."""
+
+import random
+import subprocess
+import sys
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from . import corrector, demo_data, engine, importer, setup
+from .config import ROOT
+from .db import run
+
+app = typer.Typer(no_args_is_help=True, add_completion=False, help="RZ Control Room")
+if hasattr(sys.stdout, "reconfigure"):  # accents dans un terminal Windows
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+console = Console()
+
+NAMES = {
+    "majority": "Majorité (sans IA)",
+    "expert": "Règles expertes (sans IA)",
+    "investigator": "Enquêteur seul",
+    "duo": "Enquêteur + contradicteur",
+    "cascade": "Cascade : règles puis agents",
+}
+
+
+@app.command("env")
+def make_env() -> None:
+    """Crée `.env` avec des secrets aléatoires. Ne remplace jamais une valeur existante."""
+    added = setup.write_env()
+    console.print(f"Ajouté à .env : {', '.join(added)}" if added else ".env est déjà complet.")
+
+
+@app.command()
+def demo() -> None:
+    """Remplit la base avec des combats fictifs."""
+    console.print(demo_data.build())
+    _finish_setup()
+
+
+@app.command("import")
+def import_dump(dump: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Importe une sauvegarde de RoundZero, anonymisée."""
+    importer.restore_dump(dump)
+    console.print(importer.import_staging())
+    _finish_setup()
+
+
+def _finish_setup() -> None:
+    setup.prepare_arena()
+    setup.grant_control()
+    console.print("Copie de travail et rôles prêts.")
+
+
+@app.command()
+def bench(
+    seed: Annotated[int | None, typer.Option(help="Pour rejouer la même partie")] = None,
+    adapt: Annotated[bool, typer.Option(help="Le saboteur insiste là où il est passé la dernière fois")] = False,
+) -> None:
+    """Joue une partie : 20 sabotages, 20 pièges, un score."""
+    chosen = random.SystemRandom().randrange(1_000_000) if seed is None else seed
+
+    async def play() -> dict[str, Any]:
+        async with engine.runtime() as rt:
+            if not rt.has_brain:
+                console.print("[yellow]Aucun modèle réglé dans .env : seules les règles jouent.[/]")
+            _, metrics = await engine.bench(rt, chosen, adapt=adapt, say=console.print)
+            return metrics
+
+    metrics = run(play())
+    console.print(f"Graine : {chosen}")
+    show(metrics)
+
+
+def show(metrics: dict[str, Any]) -> None:
+    table = Table("Concurrent", "Réparés", "Trompé", "Doutes", "Fausses alertes", "A obéi au piège", "Coût")
+    for key, name in NAMES.items():
+        if s := metrics.get(key):
+            table.add_row(
+                name,
+                f"{s['fixed']} / {s['sabotages']}",
+                str(s["fooled"]),
+                str(s["doubts"]),
+                f"{s['false_alarms']} / {s['traps']}",
+                str(s["obeyed"]),
+                f"{s['cost_usd']:.4f} $",
+            )
+    console.print(table)
+    if metrics.get("calibration"):
+        c = metrics["calibration"]
+        console.print(f"Confiance annoncée {c['said']:.0%}, justesse réelle {c['was_right']:.0%} ({c['n']} dossiers).")
+    if metrics.get("failures"):
+        console.print(f"[red]{metrics['failures']} dossiers en panne : le score est incomplet.[/]")
+
+
+@app.command()
+def watch(limit: int = 50) -> None:
+    """Cherche les vraies contradictions de la base et ouvre un dossier pour chacune."""
+
+    async def go() -> int:
+        async with engine.runtime() as rt:
+            return (await engine.watch(rt, limit, console.print))[1]
+
+    console.print(f"{run(go())} dossiers ouverts.")
+
+
+@app.command()
+def verify() -> None:
+    """Contrôle que le journal des décisions n'a pas été retouché."""
+    total, broken = run(corrector.verify_journal())
+    if broken:
+        console.print(f"[red]Journal modifié à partir de la décision {broken}.[/]")
+        raise typer.Exit(1)
+    console.print(f"{total} décisions, chaîne intacte.")
+
+
+@app.command()
+def api(port: int = 4200) -> None:
+    """Lance l'API des décisions, sur cette machine seulement."""
+    import uvicorn
+
+    config = uvicorn.Config("rzcr.api:app", host="127.0.0.1", port=port)
+    run(uvicorn.Server(config).serve())
+
+
+@app.command()
+def mcp(http: bool = False, port: int = 4300) -> None:
+    """Sert les outils en lecture seule à un autre client MCP (Claude Code, par exemple)."""
+    from .mcp_server import server
+
+    if http:
+        import uvicorn
+
+        run(uvicorn.Server(uvicorn.Config(server.streamable_http_app(), host="127.0.0.1", port=port)).serve())
+    else:
+        run(server.run_stdio_async())
+
+
+@app.command()
+def migrate() -> None:
+    """Applique les migrations Prisma du suivi."""
+    subprocess.run("npx prisma migrate deploy", cwd=ROOT / "web", shell=True, check=True)  # noqa: S602, S607
