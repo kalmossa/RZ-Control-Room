@@ -160,7 +160,6 @@
 	.turns ul { margin: 8px 0; }
 	.turns ul li { padding-left: 16px; text-indent: -16px; }
 	.turns ul li::before { content: '– '; }
-	code { font-size: 14px; color: var(--soft); }
 	.small { font-size: 14px; }
 	.decide { padding: 24px; background: var(--sunk); }
 	.decide h3 { margin: 18px 0 6px; }

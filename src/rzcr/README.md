@@ -41,11 +41,11 @@ Il reçoit un numéro de combat et le motif d'ouverture, rien d'autre. À lui de
 
 ```python
 class Claim(BaseModel):
-    true_result: Result            # fighter1, fighter2, draw, no_contest ou undetermined
-    wrong_places: list[Place]      # card, sheet1, sheet2
-    confidence: Confidence         # entre 0 et 1
-    evidence: list[Evidence]       # 1 à 6 faits, chacun avec l'outil qui le montre
-    summary: str                   # l'explication, en français
+    true_result: Result  # fighter1, fighter2, draw, no_contest ou undetermined
+    wrong_places: list[Place]  # card, sheet1, sheet2
+    confidence: Confidence  # entre 0 et 1
+    evidence: list[Evidence]  # 1 à 6 faits, chacun avec l'outil qui le montre
+    summary: str  # l'explication, en français
 ```
 
 Un format cassé ou incohérent lui est renvoyé avec la raison. Il peut se corriger, dans la limite de ses étapes.
