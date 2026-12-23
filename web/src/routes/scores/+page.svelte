@@ -109,7 +109,7 @@
 				<tbody>
 					{#each kinds as kind (kind)}
 						<tr>
-							<td>{KINDS[kind].name}{#if !KINDS[kind].sabotage}<span class="soft"> (piège sain)</span>{/if}</td>
+							<td>{KINDS[kind].name}{#if !KINDS[kind].sabotage}&nbsp;<span class="soft">(piège sain)</span>{/if}</td>
 							{#each played as c (c.key)}
 								{const cell = $derived(run.scores[c.key].by_kind[kind])}
 								<td class="num">{#if cell}<span class={{ short: cell.ok < cell.n }}>{cell.ok} / {cell.n}</span>{/if}</td>
