@@ -1,0 +1,133 @@
+"""La démo en ligne : une vraie partie, enregistrée puis servie en pages fixes.
+
+    uv run python web/demo/demo.py enregistrer   # garde la dernière partie dans web/demo/partie.json
+    uv run python web/demo/demo.py exporter      # écrit le site dans web/demo/site, prêt pour GitHub Pages
+
+L'enregistrement demande la base et une interface construite. L'export n'a besoin que du fichier : ni base, ni modèle.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import httpx
+
+WEB = Path(__file__).resolve().parents[1]
+TAPE = WEB / "demo" / "partie.json"
+SITE = WEB / "demo" / "site"
+BASE = "/RZ-Control-Room"
+PORT = 5182
+
+
+@contextmanager
+def serve(command: list[str], url: str, **env: str) -> Iterator[None]:
+    program = subprocess.Popen(command, cwd=WEB, env={**os.environ, **env}, stdout=subprocess.DEVNULL)  # noqa: S603
+    try:
+        for _ in range(80):
+            try:
+                httpx.get(url, timeout=5)
+                break
+            except httpx.TransportError:
+                time.sleep(0.25)
+        else:
+            raise SystemExit(f"aucune réponse de {url}")
+        yield
+    finally:
+        program.terminate()
+
+
+def web(replay: str, **env: str):
+    address = f"http://127.0.0.1:{PORT}"
+    settings = {"HOST": "127.0.0.1", "PORT": str(PORT), "ORIGIN": address, "REPLAY": replay, "REPLAY_FILE": str(TAPE)}
+    return serve(["node", "build"], address, **settings, **env)
+
+
+def build(base: str = "") -> None:
+    subprocess.run("npm run build", cwd=WEB, env={**os.environ, "BASE_PATH": base}, shell=True, check=True)  # noqa: S602, S607
+
+
+def record() -> None:
+    from rzcr.config import settings
+    from rzcr.db import connect, rows
+
+    build()
+    TAPE.unlink(missing_ok=True)
+    api = [sys.executable, "-m", "rzcr", "api", "--port", "4202"]
+    with (
+        serve(api, "http://127.0.0.1:4202/health"),
+        web("ecrire", API_URL="http://127.0.0.1:4202", DB_NAME=settings().db_name, LANGFUSE_PUBLIC_KEY=""),
+        httpx.Client(base_url=f"http://127.0.0.1:{PORT}", timeout=60) as client,
+    ):
+        for path in ("/cases", "/scores", "/journal"):
+            client.get(path).raise_for_status()
+        cases = json.loads(TAPE.read_text(encoding="utf-8"))["dossiers"]["cases"]
+        for case in cases:
+            client.get(f"/cases/{case['id']}").raise_for_status()
+
+    tape = json.loads(TAPE.read_text(encoding="utf-8"))
+    # Dans l'application, le corrigé reste caché tant qu'une personne n'a pas décidé. La démo l'emporte avec elle : le
+    # visiteur le découvre après avoir répondu. On n'y montre que cette partie.
+    with connect() as conn:
+        for item in rows(
+            conn,
+            """select c.id::text, i.kind, i.truth from control.cases c join control.runs r on r.id = c.run_id
+               join secret.items i on i.run_id = r.game_id and i.bout_id = c.bout_id where c.id = any(%s::uuid[])""",
+            [case["id"] for case in cases],
+        ):
+            tape[item["id"]]["reveal"] = {"kind": item["kind"], "truth": item["truth"]}
+    shown = tape["scores"]["run"]["id"]
+    if shown != tape["dossiers"]["run"]["id"]:
+        raise SystemExit("la dernière partie notée n'est pas le dernier passage : rejoue une partie avant")
+    tape["scores"]["runs"] = [r for r in tape["scores"]["runs"] if r["id"] == shown]
+    tape["scores"]["rounds"] = [r for r in tape["scores"]["rounds"] if r["id"] == shown]
+    known = {case["id"] for case in cases}
+    tape["journal"]["decisions"] = [d for d in tape["journal"]["decisions"] if d["caseId"] in known]
+    TAPE.write_text(json.dumps(tape, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(cases)} dossiers gardés, {TAPE.stat().st_size // 1024} Ko.")
+
+
+def export() -> None:
+    build(BASE)
+    shutil.rmtree(SITE, ignore_errors=True)
+    shutil.copytree(WEB / "build" / "client" / BASE.strip("/"), SITE, ignore=shutil.ignore_patterns("*.br", "*.gz"))
+    cases = [c["id"] for c in json.loads(TAPE.read_text(encoding="utf-8"))["dossiers"]["cases"]]
+    pages = ["/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
+    with (
+        web("lire", WEB_RO_PASSWORD="demo", API_KEY="demo"),  # noqa: S106 - aucune base derrière
+        httpx.Client(base_url=f"http://127.0.0.1:{PORT}{BASE}", timeout=60) as client,
+    ):
+        for page in pages:
+            html = client.get(page).raise_for_status().text
+            data = client.get(f"{page}/__data.json").raise_for_status().content
+            folder = SITE / page.strip("/")
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "__data.json").write_bytes(data)
+            # /cases et /cases/ mènent au même endroit, que l'hébergeur ajoute la barre ou non.
+            (folder / "index.html").write_text(html, encoding="utf-8")
+            folder.with_suffix(".html").write_text(html, encoding="utf-8")
+        (SITE / "404.html").write_text(client.get("/introuvable").text, encoding="utf-8")
+    (SITE / "index.html").write_text(
+        f'<!doctype html><html lang="fr"><meta charset="utf-8"><title>RZ Control Room</title>'
+        f'<meta http-equiv="refresh" content="0; url={BASE}/cases"><a href="{BASE}/cases">Ouvrir la démo</a></html>',
+        encoding="utf-8",
+    )
+    broken = {
+        link
+        for page in SITE.rglob("*.html")
+        for link in re.findall(rf'(?:href|src)="{BASE}(/[^"#?]*)"', page.read_text(encoding="utf-8"))
+        if not any((SITE / (link.strip("/") + end)).is_file() for end in ("", ".html", "/index.html"))
+    }
+    if broken:
+        raise SystemExit(f"liens cassés : {sorted(broken)[:5]}")
+    print(f"{len(pages)} pages dans {SITE}")
+
+
+if __name__ == "__main__":
+    {"enregistrer": record, "exporter": export}[sys.argv[1]]()
