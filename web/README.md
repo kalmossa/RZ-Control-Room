@@ -73,7 +73,9 @@ Qui, quand, quoi, pourquoi, et l'empreinte de chaque ligne. La page relit toute 
 
 ## La démo
 
-![Un dossier jugé dans la démo, puis le score des agents](../docs/demo.gif)
+[![La démo : un message piégé, puis un dossier à juger](../docs/demo.gif)](https://kalmossa.github.io/RZ-Control-Room/)
+
+**[Ouvrir la démo](https://kalmossa.github.io/RZ-Control-Room/)**
 
 La démo montre une vraie partie, sans base, sans API et sans modèle derrière. Elle tient en pages fixes, donc elle est gratuite à héberger et ne peut rien casser.
 
@@ -87,9 +89,12 @@ flowchart LR
 ```sh
 uv run python web/demo/demo.py enregistrer   # garde la dernière partie jouée
 uv run python web/demo/demo.py exporter      # écrit web/demo/site
+uv run python web/demo/demo.py publier       # exporte et envoie sur la branche gh-pages
 ```
 
-Ce sont les mêmes écrans que l'application : [`replay.ts`](src/lib/server/replay.ts) remplace seulement la lecture de la base par celle du fichier. Une différence : le corrigé du saboteur voyage avec la page, pour que le visiteur le découvre après avoir répondu.
+Ce sont les mêmes écrans que l'application : [`replay.ts`](src/lib/server/replay.ts) remplace seulement la lecture de la base par celle du fichier. Deux pages n'existent que là : l'accueil, qui raconte un piège vraiment arrivé dans la partie, et le défi, cinq dossiers à juger avant de voir la réponse des agents. Le défi prend le premier dossier de chaque genre de message, pas ceux où les agents échouent.
+
+Une autre différence : le corrigé du saboteur voyage avec la page, pour que le visiteur le découvre après avoir répondu.
 
 L'export suit tous les liens internes et échoue si l'un d'eux est cassé.
 
@@ -131,7 +136,8 @@ Puis http://localhost:5180. Les réglages viennent du `.env` à la racine, cré�
 | `src/lib/Rounds.svelte` | Les manches contre un saboteur qui apprend |
 | `src/lib/Changes.svelte` | Ce qu'une correction va changer |
 | `src/lib/server/replay.ts` | La démo : lire une partie enregistrée |
-| `demo/demo.py` | Enregistrer une partie, l'exporter en pages fixes |
+| `src/routes/defi` | La démo : le défi contre les agents |
+| `demo/demo.py` | Enregistrer une partie, l'exporter et la publier |
 | `src/lib/words.ts` | Tous les mots affichés |
 
 Le thème suit celui de l'appareil, clair ou sombre, et l'interface marche au téléphone.

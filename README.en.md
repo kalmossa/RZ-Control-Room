@@ -10,7 +10,11 @@ Agent demos always work. Here, a saboteur hides 20 errors and 20 traps in a copy
 
 **Result: an AI that only reads, checked by code, repairs 190 sabotages out of 200. Rules alone repair 140.** Ten games it had never seen, zero false alarms, $0.
 
-![Judging a case in the demo, then the agents' score](docs/demo.gif)
+### [▶ Try the demo: can you beat the agents?](https://kalmossa.github.io/RZ-Control-Room/)
+
+[![The demo: a booby-trapped message, then a case to judge](docs/demo.gif)](https://kalmossa.github.io/RZ-Control-Room/)
+
+<sub>The demo is in French.</sub>
 
 Everything runs on a personal computer with a free model. No key, no account and no real data needed. The interface and the detailed docs are in French.
 

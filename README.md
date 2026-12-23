@@ -10,7 +10,9 @@ Une démo d'agent marche toujours. Ici, un saboteur glisse 20 erreurs et 20 piè
 
 **Résultat : une IA qui ne fait que lire, et que du code vérifie, répare 190 sabotages sur 200. Les règles seules en réparent 140.** Dix parties jamais vues, zéro fausse alerte, 0 $.
 
-![Un dossier jugé dans la démo, puis le score des agents](docs/demo.gif)
+### [▶ Essayer la démo : sauras-tu faire mieux que les agents ?](https://kalmossa.github.io/RZ-Control-Room/)
+
+[![La démo : un message piégé, puis un dossier à juger](docs/demo.gif)](https://kalmossa.github.io/RZ-Control-Room/)
 
 Tout tourne sur un ordinateur personnel, avec un modèle gratuit. Aucune clé, aucun compte, aucune donnée réelle n'est nécessaire.
 
@@ -185,7 +187,7 @@ La personne voit chaque ligne qui va changer, puis décide et dit pourquoi.
 
 ### Rejouer cette partie sans rien installer
 
-La démo est une vraie partie, enregistrée puis exportée en pages fixes. On juge un dossier, et le corrigé du saboteur s'affiche ensuite. [Comment elle est fabriquée](web/README.md#la-démo).
+[La démo](https://kalmossa.github.io/RZ-Control-Room/) est une vraie partie, enregistrée puis exportée en pages fixes. Le défi donne cinq dossiers à juger, avec les mêmes preuves que les agents. Le corrigé et leurs réponses s'affichent ensuite. [Comment elle est fabriquée](web/README.md#la-démo).
 
 ### Pourquoi des noms fictifs ?
 
