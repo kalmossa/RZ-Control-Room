@@ -1,10 +1,15 @@
-"""Les tests tournent sur une base à part, remplie de combats fictifs."""
+"""Les tests tournent sur une base à part, remplie de combats fictifs.
+
+Avec `pytest -n 4`, chaque processus reçoit sa propre copie du même modèle : personne ne sabote le terrain d'un autre.
+"""
 
 import asyncio
 import os
 import subprocess
 
-os.environ["DB_NAME"] = "control_room_test"
+TEMPLATE = "control_room_test_modele"
+DB_NAME = "_".join(filter(None, ["control_room_test", os.environ.get("PYTEST_XDIST_WORKER")]))
+os.environ["DB_NAME"] = DB_NAME
 os.environ["INVESTIGATOR_MODEL"] = os.environ["CONTRADICTOR_MODEL"] = "test/scripted"
 os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
 
@@ -21,17 +26,35 @@ def pytest_asyncio_loop_factories(config, item):
 
 
 @pytest.fixture(scope="session")
-def database():
-    dsn = settings().dsn()
-    with psycopg.connect(dsn.rsplit("/", 1)[0] + "/postgres", autocommit=True) as conn:
-        conn.execute("drop database if exists control_room_test with (force)")
-        conn.execute("create database control_room_test")
-    subprocess.run(
-        "npx prisma migrate deploy", cwd=ROOT / "web", shell=True, check=True, capture_output=True, env=os.environ
-    )
-    demo_data.build()
-    setup.prepare_arena()
-    setup.grant_control()
+def database(testrun_uid):
+    postgres = settings().dsn().rsplit("/", 1)[0] + "/postgres"
+    with psycopg.connect(postgres, autocommit=True) as conn:
+        conn.execute("select pg_advisory_lock(72)")  # un seul processus prépare le modèle, les autres attendent
+        ready = conn.execute(
+            "select shobj_description(oid, 'pg_database') from pg_database where datname = %s", [TEMPLATE]
+        ).fetchone()
+        if not ready or ready[0] != testrun_uid:
+            conn.execute(f"drop database if exists {TEMPLATE} with (force)")
+            conn.execute(f"create database {TEMPLATE}")
+            _fill(TEMPLATE)
+            conn.execute(f"comment on database {TEMPLATE} is '{testrun_uid}'")
+        conn.execute(f"drop database if exists {DB_NAME} with (force)")
+        conn.execute(f"create database {DB_NAME} template {TEMPLATE}")
+
+
+def _fill(name: str) -> None:
+    os.environ["DB_NAME"] = name
+    settings.cache_clear()
+    try:
+        subprocess.run(
+            "npx prisma migrate deploy", cwd=ROOT / "web", shell=True, check=True, capture_output=True, env=os.environ
+        )
+        demo_data.build()
+        setup.prepare_arena()
+        setup.grant_control()
+    finally:
+        os.environ["DB_NAME"] = DB_NAME
+        settings.cache_clear()
 
 
 @pytest.fixture
