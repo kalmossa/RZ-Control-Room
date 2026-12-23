@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from . import corrector, engine
+from . import corrector, engine, guard
 from .config import settings
 from .db import aconnect
 
@@ -81,7 +81,8 @@ async def health() -> dict[str, str]:
 
 @app.get("/activity", dependencies=[Depends(allowed)])
 async def activity(office: Office) -> dict[str, Any]:
-    return {"busy": office.busy, "log": office.log[-8:], "has_model": office.rt.has_brain}
+    return {"busy": office.busy, "log": office.log[-8:], "has_model": office.rt.has_brain,
+            "guard": await guard.on_duty() is not None}  # fmt: skip
 
 
 @app.post("/work", status_code=202, dependencies=[Depends(allowed)])
@@ -89,6 +90,8 @@ async def work(order: Work, office: Office) -> dict[str, bool]:
     async with office.lock:
         if office.busy:
             raise HTTPException(409, "un travail est déjà en cours")
+        if await guard.on_duty():
+            raise HTTPException(409, "la garde en direct occupe la copie de travail")
         office.start(order)
     return {"started": True}
 

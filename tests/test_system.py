@@ -87,7 +87,7 @@ async def test_every_sabotage_is_noticed_and_no_ordinary_bout_is():
 async def test_restoring_the_ground_leaves_no_trace():
     await play(Scripted())
     assert differences() > 0
-    await engine._clear_ground()
+    await engine.clear_ground()
     assert differences() == 0
 
 

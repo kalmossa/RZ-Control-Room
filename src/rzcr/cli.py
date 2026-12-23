@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from . import corrector, demo_data, engine, importer, scoring, setup
+from . import bus, corrector, demo_data, engine, guard, importer, saboteur, scoring, setup
 from .config import ROOT
 from .db import run
 
@@ -113,6 +113,42 @@ def watch(limit: int = 50) -> None:
             return (await engine.watch(rt, limit, console.print))[1]
 
     console.print(f"{run(go())} dossiers ouverts.")
+
+
+@app.command("guard")
+def stand_guard(
+    kafka: Annotated[bool, typer.Option(help="Sans Kafka, la file reste dans ce programme")] = True,
+) -> None:
+    """Monte la garde : chaque changement de résultat est vérifié tout de suite. Ctrl+C pour arrêter."""
+
+    async def go() -> None:
+        async with engine.runtime() as rt:
+            if kafka:
+                async with bus.kafka() as wire:
+                    await guard.stand(rt, wire, console.print)
+            else:
+                await guard.stand(rt, bus.MemoryBus(), console.print)
+
+    try:
+        run(go())
+    except KeyboardInterrupt:
+        console.print("Fin de la garde.")
+
+
+@app.command()
+def strike(
+    kind: Annotated[
+        str | None, typer.Option(help=f"Parmi : {', '.join([*saboteur.SABOTAGES, *saboteur.TRAPS])}")
+    ] = None,
+) -> None:
+    """Un coup du saboteur pendant la garde, chronométré."""
+    if kind and kind not in {**saboteur.SABOTAGES, **saboteur.TRAPS}:
+        raise typer.BadParameter(f"attaque inconnue : {kind}")
+    hit = run(guard.strike(kind))
+    if hit["seen_after"] is None:
+        console.print(f"[red]Combat {hit['bout_id']} abîmé ({hit['kind']}), et la garde n'a rien vu.[/]")
+        raise typer.Exit(1)
+    console.print(f"Combat {hit['bout_id']} abîmé ({hit['kind']}). La garde l'a vu en {hit['seen_after']:.1f} s.")
 
 
 @app.command()

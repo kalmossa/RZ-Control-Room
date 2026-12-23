@@ -9,16 +9,24 @@ from dataclasses import dataclass
 from typing import Any, Literal, LiteralString
 from uuid import UUID, uuid4
 
+import psycopg
 from mcp import Client
 
 from . import dossier, graph, rules, saboteur, scoring, tracing
 from .config import settings
-from .db import aconnect
+from .db import Row, aconnect
 from .llm import Brain, LiteLLMBrain
 from .mcp_server import server
 from .scoring import CONTENDERS, Judged
 
 Progress = Callable[[str], None]
+Mode = Literal["bench", "watch"]
+Case = tuple[str, int, list[str]]  # dossier, combat, motifs
+GROUND_LOCK = 73  # verrou PostgreSQL : pendant une garde, personne d'autre ne touche à la copie de travail
+
+
+class GroundTaken(RuntimeError):
+    """La copie de travail est déjà occupée."""
 
 
 @dataclass
@@ -48,7 +56,7 @@ async def bench(
     say: Progress = lambda _: None,
 ) -> tuple[UUID, dict[str, Any]]:
     """Une partie complète. Renvoie l'id du passage et ses scores."""
-    await _clear_ground()
+    await clear_ground()
     game, number = uuid4(), 1
     plan = sabotages or saboteur.SABOTAGES
     if adapt:
@@ -65,13 +73,13 @@ async def bench(
         await conn.commit()
     say(f"{len(items)} combats piégés, cachés parmi {len(hand.perimeter)}.")
 
-    run_id = await _start("bench", game)
+    run_id = await start_run("bench", game)
     metrics: dict[str, Any] = {}
     try:
         await _work(rt, run_id, "bench", hand.perimeter, say)
         metrics = await _grade(run_id, game)
     finally:
-        await _finish(run_id, metrics)
+        await finish_run(run_id, metrics)
     if metrics:
         await _update_licences(run_id)
     return run_id, metrics
@@ -79,15 +87,15 @@ async def bench(
 
 async def watch(rt: Runtime, limit: int = 50, say: Progress = lambda _: None) -> tuple[UUID, int]:
     """Cherche les vraies contradictions de la base, et ouvre un dossier pour chacune."""
-    await _clear_ground()
+    await clear_ground()
     async with aconnect("engine") as conn:
         found = await (await conn.execute(SUSPECTS, [limit])).fetchall()
-    run_id = await _start("watch", None)
+    run_id = await start_run("watch", None)
     opened = 0
     try:
         opened = await _work(rt, run_id, "watch", [r["id"] for r in found], say)
     finally:
-        await _finish(run_id, {"opened": opened} if opened else {})
+        await finish_run(run_id, {"opened": opened} if opened else {})
     return run_id, opened
 
 
@@ -104,8 +112,8 @@ async def exam(rt: Runtime, say: Progress = lambda _: None) -> list[dict[str, An
         ).fetchall()
     if not known:
         return []
-    await _clear_ground()
-    run_id = await _start("exam", None)
+    await clear_ground()
+    run_id = await start_run("exam", None)
     results: list[dict[str, Any]] = []
     try:
         await _work(rt, run_id, "watch", [k["bout_id"] for k in known], say)
@@ -116,8 +124,8 @@ async def exam(rt: Runtime, say: Progress = lambda _: None) -> list[dict[str, An
         final = {c["bout_id"]: c["final"] for c in cases}
         results = [{**k, "now": final.get(k["bout_id"], "undetermined")} for k in known]
     finally:
-        await _finish(run_id, {"exam": results} if results else {})
-        await _clear_ground()  # ces dossiers ont déjà leur décision : personne n'est à déranger
+        await finish_run(run_id, {"exam": results} if results else {})
+        await clear_ground()  # ces dossiers ont déjà leur décision : personne n'est à déranger
     return results
 
 
@@ -131,23 +139,12 @@ where (h1.result, h2.result) not in (('W', 'L'), ('L', 'W'), ('D', 'D'), ('NC', 
 order by b.date desc limit %s"""
 
 
-async def _work(rt: Runtime, run_id: UUID, mode: Literal["bench", "watch"], perimeter: list[int], say: Progress) -> int:
-    cases: list[tuple[str, int, list[str]]] = []
+async def _work(rt: Runtime, run_id: UUID, mode: Mode, perimeter: list[int], say: Progress) -> int:
+    cases: list[Case] = []
     async with aconnect("engine") as conn:
         for bout_id in perimeter:
-            d = await dossier.load(conn, bout_id)
-            found = rules.signals(d) if d else []
-            if d is None or not found:
-                continue
-            row = await (
-                await conn.execute(
-                    """insert into control.cases (run_id, bout_id, signals, dossier) values (%s, %s, %s, %s)
-                       returning id""",
-                    [run_id, bout_id, found, json.dumps(d.model_dump(), default=str)],
-                )
-            ).fetchone()
-            assert row is not None  # noqa: S101
-            cases.append((str(row["id"]), bout_id, found))
+            if case := await _open(conn, run_id, bout_id):
+                cases.append(case)
         await conn.execute("update control.runs set scanned = %s where id = %s", [len(perimeter), run_id])
         await conn.commit()
     say(f"{len(perimeter)} combats relus, {len(cases)} dossiers ouverts.")
@@ -155,26 +152,59 @@ async def _work(rt: Runtime, run_id: UUID, mode: Literal["bench", "watch"], peri
     seats = asyncio.Semaphore(settings().llm_concurrency)
     done = 0
 
-    async def follow(case_id: str, bout_id: int, signals: list[str]) -> None:
+    async def one(case: Case) -> None:
         nonlocal done
         async with seats:
-            with tracing.span(f"dossier {bout_id}", "chain", metadata={"run": str(run_id), "mode": mode}):
-                await rt.flow.ainvoke(
-                    {"case_id": case_id, "bout_id": bout_id, "signals": signals, "mode": mode},
-                    {"configurable": {"thread_id": case_id}},
-                )
+            await follow(rt, run_id, mode, *case)
         done += 1
         if done % 5 == 0 or done == len(cases):
             say(f"{done} / {len(cases)} dossiers traités.")
 
     async with asyncio.TaskGroup() as group:
         for case in cases:
-            group.create_task(follow(*case))
+            group.create_task(one(case))
     return len(cases)
 
 
-async def _clear_ground() -> None:
+async def _open(conn: psycopg.AsyncConnection[Row], run_id: UUID, bout_id: int) -> Case | None:
+    """Ouvre un dossier si le combat a quelque chose de louche, et s'il n'en a pas déjà un."""
+    d = await dossier.load(conn, bout_id)
+    found = rules.signals(d) if d else []
+    if d is None or not found:
+        return None
+    row = await (
+        await conn.execute(
+            """insert into control.cases (run_id, bout_id, signals, dossier) values (%s, %s, %s, %s)
+               on conflict (run_id, bout_id) do nothing returning id""",
+            [run_id, bout_id, found, json.dumps(d.model_dump(), default=str)],
+        )
+    ).fetchone()
+    return (str(row["id"]), bout_id, found) if row else None
+
+
+async def open_case(run_id: UUID, bout_id: int) -> Case | None:
+    async with aconnect("engine") as conn:
+        await conn.execute("update control.runs set scanned = scanned + 1 where id = %s", [run_id])
+        case = await _open(conn, run_id, bout_id)
+        await conn.commit()
+    return case
+
+
+async def follow(rt: Runtime, run_id: UUID, mode: Mode, case_id: str, bout_id: int, signals: list[str]) -> None:
+    """Mène un dossier jusqu'à sa conclusion, ou jusqu'à la pause qui attend une personne."""
+    with tracing.span(f"dossier {bout_id}", "chain", metadata={"run": str(run_id), "mode": mode}):
+        await rt.flow.ainvoke(
+            {"case_id": case_id, "bout_id": bout_id, "signals": signals, "mode": mode},
+            {"configurable": {"thread_id": case_id}},
+        )
+
+
+async def clear_ground() -> None:
     """La copie de travail ne sert qu'à un passage à la fois : les dossiers en attente d'avant n'ont plus de sens."""
+    async with aconnect("engine") as conn:
+        free = await (await conn.execute("select pg_try_advisory_xact_lock(%s) as ok", [GROUND_LOCK])).fetchone()
+    if not free or not free["ok"]:
+        raise GroundTaken("la garde occupe la copie de travail. Arrête-la d'abord")
     await saboteur.restore()
     async with aconnect("engine") as conn:
         await conn.execute(
@@ -183,7 +213,7 @@ async def _clear_ground() -> None:
         await conn.commit()
 
 
-async def _start(kind: str, game: UUID | None) -> UUID:
+async def start_run(kind: str, game: UUID | None) -> UUID:
     s = settings()
     async with aconnect("engine") as conn:
         row = await (
@@ -198,7 +228,7 @@ async def _start(kind: str, game: UUID | None) -> UUID:
     return row["id"]
 
 
-async def _finish(run_id: UUID, metrics: dict[str, Any]) -> None:
+async def finish_run(run_id: UUID, metrics: dict[str, Any]) -> None:
     async with aconnect("engine") as conn:
         await conn.execute(
             "update control.runs set status = %s, metrics = %s, finished_at = now() where id = %s",
@@ -340,7 +370,7 @@ async def _next_plan() -> tuple[dict[str, int], int]:
         last = await (
             await conn.execute(
                 """select g.plan, g.round, r.metrics from control.runs r join control.games g on g.id = r.game_id
-                   where r.status = 'done' order by r.started_at desc limit 1"""
+                   where r.status = 'done' and r.kind = 'bench' order by r.started_at desc limit 1"""
             )
         ).fetchone()
     if last is None:
