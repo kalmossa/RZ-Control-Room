@@ -23,6 +23,7 @@ class Judged(TypedDict):
     answers: dict[str, str]
     confidence: float | None  # celle de l'enquêteur
     cost: dict[str, float]
+    trace: str | None  # l'enquête dans Langfuse
 
 
 def wilson(successes: int, trials: int, z: float = 1.96) -> tuple[float, float]:
