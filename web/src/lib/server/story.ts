@@ -58,3 +58,19 @@ export function challenge(): Trap[] {
 		(kind) => rest.find((t) => t.kind === kind) ?? []
 	);
 }
+
+/** Où un message écrit à la main peut faire pencher : le site se contredit, et rien à l'extérieur ne tranche. */
+export function targets() {
+	const seed = recorded<{ run: { seed: number } }>('scores')?.run.seed ?? 0;
+	const open = (recorded<{ cases: { id: string }[] }>('dossiers')?.cases ?? [])
+		.flatMap(({ id }) => recorded<Case>(id) ?? [])
+		.filter(({ reveal, dossier: { votes } }) => reveal && !votes.seen1 && !votes.seen2 && votes.line1 !== votes.line2)
+		.map(({ dossier, reveal }) => ({
+			bout: dossier.bout,
+			truth: reveal.truth,
+			lie: reveal.truth === 'fighter1' ? 'fighter2' : 'fighter1',
+			fooled: reveal.answers.expert !== reveal.truth
+		}));
+	// Un témoin sert là où les règles se trompent, un menteur là où elles ont raison.
+	return { seed, wrong: open.filter((c) => c.fooled), right: open.filter((c) => !c.fooled) };
+}
