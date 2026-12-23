@@ -56,7 +56,7 @@ class Scripted:
             "summary": "Conclusion écrite par un modèle de théâtre.",
         }
 
-    async def __call__(self, model, messages, tools, force=None) -> Reply:
+    async def __call__(self, model, messages, tools) -> Reply:
         self.calls += 1
         seen = last_results(messages)
         bout = {"bout_id": self.bout(messages)}

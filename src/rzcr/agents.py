@@ -97,9 +97,12 @@ async def _run[T: BaseModel](
     with tracing.span(name, "agent", input=task, metadata={"model": model}) as agent_span:
         step.trace_id = tracing.trace_id()
         for turn in range(limits.max_tool_steps + 1):
-            last = turn == limits.max_tool_steps
+            if turn == limits.max_tool_steps:
+                # Pas d'outil imposé par l'API : certains modèles le refusent quand ils raisonnent.
+                functions = functions[-1:]
+                messages.append({"role": "user", "content": "Dernier tour : conclus maintenant avec `submit`."})
             with tracing.span("modele", "generation", model=model, input=messages) as generation:
-                reply = await brain(model, messages, functions, force="submit" if last else None)
+                reply = await brain(model, messages, functions)
                 generation.update(
                     output=reply.message,
                     usage_details={"input": reply.tokens_in, "output": reply.tokens_out},

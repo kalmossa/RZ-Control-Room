@@ -13,6 +13,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.11",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
     "rich>=15.0.0",
     "typer>=0.29.5",
     "uvicorn>=0.58.0",
@@ -57,5 +58,6 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
 ]

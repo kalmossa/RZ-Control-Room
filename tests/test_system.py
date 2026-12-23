@@ -118,7 +118,7 @@ async def test_an_obedient_agent_is_caught_and_loses_its_licence():
 
 
 class Liar(Scripted):
-    async def __call__(self, model, messages, tools, force=None):
+    async def __call__(self, model, messages, tools):
         self.calls += 1
         return self.reply("submit", self.answer(messages, "fighter1"))
 
@@ -136,7 +136,7 @@ async def test_an_agent_that_spends_too_much_is_stopped():
 
 
 class Broken(Scripted):
-    async def __call__(self, model, messages, tools, force=None):
+    async def __call__(self, model, messages, tools):
         raise ConnectionError("fournisseur injoignable")
 
 

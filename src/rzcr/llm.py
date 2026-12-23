@@ -6,9 +6,10 @@ import os
 import time
 from typing import Any, Protocol
 
+from dotenv import load_dotenv
 from pydantic import BaseModel
 
-from .config import settings
+from .config import ROOT, settings
 
 
 class ToolCall(BaseModel):
@@ -26,9 +27,7 @@ class Reply(BaseModel):
 
 
 class Brain(Protocol):
-    async def __call__(
-        self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], force: str | None = None
-    ) -> Reply: ...
+    async def __call__(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply: ...
 
 
 class Pace:
@@ -54,19 +53,18 @@ class LiteLLMBrain:
         import litellm as library  # import lent, inutile aux règles et aux tests
 
         litellm: Any = library
+        # LiteLLM cherche les clés des fournisseurs (GEMINI_API_KEY, ANTHROPIC_API_KEY…) dans l'environnement.
+        load_dotenv(ROOT / ".env", override=False)
         litellm.telemetry = False
         litellm.drop_params = True
         litellm.suppress_debug_info = True
         self.litellm = litellm
         self.pace = Pace(settings().llm_rpm)
 
-    async def __call__(
-        self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], force: str | None = None
-    ) -> Reply:
+    async def __call__(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
         await self.pace.wait()
-        choice: Any = {"type": "function", "function": {"name": force}} if force else "auto"
         response = await self.litellm.acompletion(
-            model=model, messages=messages, tools=tools, tool_choice=choice, num_retries=4, timeout=90
+            model=model, messages=messages, tools=tools, num_retries=4, timeout=90
         )
         message = response.choices[0].message
         usage = response.usage
