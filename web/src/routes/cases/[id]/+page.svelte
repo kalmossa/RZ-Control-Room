@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Changes from '#lib/Changes.svelte';
 	import Corners from '#lib/Corners.svelte';
-	import { KINDS, RESOLVED, SIGNALS, TOOLS, day, dollars, moment, percent, resultText } from '#lib/words.ts';
+	import { KINDS, RESOLVED, SIGNALS, TOOLS, day, dollars, moment, percent, plain, resultText } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -24,6 +24,7 @@
 	const kept = $derived(
 		data.decision?.verdict === 'override' ? data.decision.result : data.decision?.verdict === 'approve' ? data.final : null
 	);
+	const first = $derived(data.turns.find((t) => t.kind === 'claim')?.content.true_result);
 	const AGENTS: Record<string, string> = { investigator: 'Enquêteur', contradictor: 'Contradicteur' };
 </script>
 
@@ -36,7 +37,7 @@
 	{data.signals.map((s) => SIGNALS[s] ?? s).join('. ')}.
 </p>
 <h1>{proposed ? resultText(data.final, bout) : 'Impossible de trancher sans toi'}</h1>
-<p class="lead">{data.summary}</p>
+<p class="lead">{plain(data.summary ?? '', bout)}</p>
 <p class="soft">
 	{RESOLVED[data.resolvedBy ?? ''] ?? ''}{data.confidence !== null ? `, confiance ${percent(data.confidence)}` : ''}{data.cost
 		? `, ${dollars(data.cost)}` : ''}.
@@ -61,7 +62,7 @@
 					<h3>
 						{AGENTS[t.agent] ?? t.agent}{t.kind === 'revision' ? ', deuxième avis' : ''} :
 						{#if t.kind === 'failure'}en panne
-						{:else if t.content.verdict}{t.content.verdict === 'upheld' ? 'la conclusion tient' : `réfuté, ${resultText(t.content.better_result ?? null, bout)}`}
+						{:else if t.content.verdict}{t.content.verdict === 'upheld' ? 'la conclusion tient' : t.content.better_result === first ? 'même résultat, raisons contestées' : `réfuté, ${resultText(t.content.better_result ?? null, bout)}`}
 						{:else}{resultText(t.content.true_result ?? null, bout)}{/if}
 					</h3>
 					{#if t.calls.length}
@@ -69,9 +70,9 @@
 							{#each t.calls as tool, i (i)}<li>{TOOLS[tool] ?? tool}</li>{/each}
 						</ol>
 					{/if}
-					<p>{t.content.summary ?? t.content.weakest_point ?? t.content.reason}</p>
+					<p>{plain(t.content.summary ?? t.content.weakest_point ?? t.content.reason ?? '', bout)}</p>
 					{#if t.content.evidence?.length}
-						<ul>{#each t.content.evidence as e, i (i)}<li>{e.fact} <span class="soft small">({TOOLS[e.tool] ?? e.tool})</span></li>{/each}</ul>
+						<ul>{#each t.content.evidence as e, i (i)}<li>{plain(e.fact, bout)} <span class="soft small">({TOOLS[e.tool] ?? e.tool})</span></li>{/each}</ul>
 					{/if}
 					<p class="soft small">
 						{t.model}, {t.seconds.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s, {dollars(t.cost)}
@@ -156,7 +157,7 @@
 	.turns p { max-width: 72ch; }
 	.path { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; font-size: 14px; }
 	.path li { position: relative; padding: 2px 10px; background: var(--sunk); border-radius: 3px; }
-	.path li + li::before { content: '→'; position: absolute; left: -20px; color: var(--soft); }
+	.path li:not(:last-child)::after { content: '→'; position: absolute; right: -20px; color: var(--soft); }
 	.turns ul { margin: 8px 0; }
 	.turns ul li { padding-left: 16px; text-indent: -16px; }
 	.turns ul li::before { content: '– '; }

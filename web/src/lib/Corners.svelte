@@ -1,5 +1,6 @@
 <!-- Chaque source se range dans le coin du combattant qu'elle donne gagnant. -->
 <script lang="ts">
+	import { of } from './words';
 	import type { Bout, Votes } from './words';
 
 	let { bout, votes }: { bout: Bout; votes: Votes } = $props();
@@ -7,9 +8,9 @@
 	const first = (name: string) => name.split(' ')[0];
 	const rows = $derived([
 		{ name: 'Carte de l’event', votes: [votes.card] },
-		{ name: `Fiche de ${bout.fighter1_name}`, votes: [votes.line1, votes.totals1], parts: ['ligne', 'bilan'] },
-		{ name: `Fiche de ${bout.fighter2_name}`, votes: [votes.line2, votes.totals2], parts: ['ligne', 'bilan'] },
-		{ name: 'Bilans notés chez les adversaires', votes: [votes.seen1, votes.seen2], parts: [`bilan de ${first(bout.fighter1_name)}`, `bilan de ${first(bout.fighter2_name)}`] }
+		{ name: `Fiche ${of(bout.fighter1_name)}`, votes: [votes.line1, votes.totals1], parts: ['ligne', 'bilan'] },
+		{ name: `Fiche ${of(bout.fighter2_name)}`, votes: [votes.line2, votes.totals2], parts: ['ligne', 'bilan'] },
+		{ name: 'Bilans notés chez les adversaires', votes: [votes.seen1, votes.seen2], parts: [`bilan ${of(first(bout.fighter1_name))}`, `bilan ${of(first(bout.fighter2_name))}`] }
 	]);
 	const says: Record<string, string> = { draw: 'nul', no_contest: 'annulé' };
 </script>

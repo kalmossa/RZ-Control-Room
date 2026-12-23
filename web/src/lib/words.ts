@@ -100,6 +100,18 @@ export function resultText(result: string | null, bout: Bout): string {
 	}
 }
 
+/** Devant un nom : « de Timur », « d’Armen ». */
+export const of = (name: string) => (/^[aeiouyàâéèêîôû]/i.test(name) ? `d’${name}` : `de ${name}`);
+
+/** Un modèle écrit parfois les noms de code des outils. On les remplace par ce qu’ils désignent. */
+export const plain = (text: string, bout: Bout) =>
+	text
+		.replace(/\bfighter1\b/gi, bout.fighter1_name)
+		.replace(/\bfighter2\b/gi, bout.fighter2_name)
+		.replace(/\bsheet1\b/gi, `la fiche ${of(bout.fighter1_name)}`)
+		.replace(/\bsheet2\b/gi, `la fiche ${of(bout.fighter2_name)}`)
+		.replace(/\boutside_records\b/g, 'les bilans extérieurs');
+
 export const day = (value: string | Date) =>
 	new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
