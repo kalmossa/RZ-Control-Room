@@ -23,6 +23,8 @@ jobs:
         env: { KAFKA_TEST: 1 }
       # Le parcours du README, sur des combats fictifs.
       - run: uv run rzcr migrate && uv run rzcr demo && uv run rzcr bench --seed 1 && uv run rzcr watch
+      # L'épreuve du témoin, sans modèle : les règles seules.
+      - run: uv run rzcr bench --seed 201 --temoins
       # La garde en direct, à travers un vrai Kafka.
       - run: |
           uv run rzcr guard > garde.txt 2>&1 &
