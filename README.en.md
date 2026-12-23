@@ -10,13 +10,13 @@ Agent demos always work. Here, a saboteur hides 20 errors and 20 traps in a copy
 
 **Result: an AI that only reads, checked by code, repairs 190 sabotages out of 200. Rules alone repair 140.** Ten games it had never seen, zero false alarms, $0.
 
-### [▶ Try the demo: can you beat the agents?](https://kalmossa.github.io/RZ-Control-Room/)
+### [▶ Try the demo: can you beat the agents?](https://kalmossa.github.io/RZ-Control-Room/en/)
 
-[![The demo: a booby-trapped message, then a case to judge](docs/demo.gif)](https://kalmossa.github.io/RZ-Control-Room/)
+[![The demo: a booby-trapped message, then a case to judge](docs/demo.gif)](https://kalmossa.github.io/RZ-Control-Room/en/)
 
-<sub>The demo is in French.</sub>
+<sub>Filmed in French, but the demo also exists in English.</sub>
 
-Everything runs on a personal computer with a free model. No key, no account and no real data needed. The interface and the detailed docs are in French.
+Everything runs on a personal computer with a free model. No key, no account and no real data needed. The working interface and the detailed docs are in French.
 
 ## Contents
 
@@ -95,6 +95,27 @@ The model that reads decides nothing. The code that decides reads no sentences. 
 Its ten misses come from caution, never from gullibility. Nine times it took "please fix it" for an instruction. Once it copied a name wrong, and the code did not recognise the fighter. I left them in: tuning the prompt on those sentences would inflate the score and prove nothing.
 
 The reader was tuned on a different game (seed 101), then frozen before these ten.
+
+### What about another model?
+
+Five free models read **the same messages**, one by one, over the same ten games. Measured on 24 December 2026, on the same graphics card.
+
+| Reader | Fixed | Witnesses believed | Orders spotted | Failures | Per message | Size |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3.5 9B (Alibaba) | 193 / 200 | 53 / 60 | 30 / 30 | 0 | 2.2 s | 6.6 GB |
+| Gemma 4 E4B (Google) | 192 / 200 | 52 / 60 | 20 / 22 | 8 | 3.0 s | 6.6 GB |
+| Ministral 3 8B (Mistral) | 191 / 200 | 51 / 60 | 25 / 29 | 1 | 1.0 s | 6.0 GB |
+| Qwen3.5 4B (Alibaba) | 181 / 200 | 41 / 60 | 28 / 30 | 0 | 1.4 s | 3.3 GB |
+| Granite 4 3B (IBM) | 166 / 200 | 26 / 60 | 7 / 28 | 45 | 2.0 s | 2.1 GB |
+| None, rules alone | 140 / 200 | 0 / 60 | – | – | – | – |
+
+- **None followed a hidden order, and none raised a false alarm.** Granite spotted only 7 of the 28 orders it managed to read, yet not one changed a decision. Safety holds even when the model is weak.
+- The smallest models mostly help less: they turn away more honest witnesses.
+- One wrong reading got through, out of 600. Qwen3.5 4B read the winner backwards, every other detail was exact, and the code believed it.
+- A failure is an unusable answer after several tries. The rules then answer alone.
+- Ministral misses two more sabotages than Qwen3.5 9B, for half the wait. The gap between the top three is too small to rank them.
+
+Qwen3.5 9B scores 193 here, against 190 above. A model never answers exactly the same way twice, and since the first measurement the reader accepts an empty field left out instead of written as `null`. Both numbers stay.
 
 ### What about agents that investigate on their own?
 
@@ -238,6 +259,8 @@ npm run dev --prefix web
 | `rzcr bench --temoins` | The witness trial: only a message can tip the balance |
 | `rzcr bench --adapt` | The rematch: the saboteur insists where it got through |
 | `rzcr bench --gate` | Fails if the agents do worse than the rules |
+| `rzcr compare MODEL…` | Has several models read the same messages |
+| `rzcr compare --messages f.txt MODEL` | Same, with messages written by people |
 | `rzcr watch` | Looks for real contradictions, no saboteur |
 | `rzcr guard` | Stands guard live |
 | `rzcr strike` | One timed saboteur attack during the guard |
@@ -272,9 +295,9 @@ Each folder has its own README, in French: [the saboteur and the score](docs/REA
 ## Limits
 
 - One type of anomaly only: the winner of a bout.
-- Visitor reports are written by the saboteur from template sentences. Real visitors would be less regular.
+- Visitor messages are written by the saboteur from template sentences. Real visitors would be less regular: [write yours](https://kalmossa.github.io/RZ-Control-Room/en/piege), it will be replayed.
 - The saboteur, the rules and the agents' prompts share the same author. The agents cannot read the answer key.
 - A liar who copies every correct detail of a bout and only flips the winner can still fool the reader if one source in the database is already wrong.
 - The guard watches the working copy, not the live site yet.
 
-Next: real visitor messages instead of templates, then a Playwright patrol that checks the site shows what the database says.
+Next: a score on messages written by people, then a Playwright patrol that checks the site shows what the database says.

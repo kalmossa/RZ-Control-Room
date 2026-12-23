@@ -112,6 +112,27 @@ Ses dix ratés sont de la prudence, jamais de la crédulité. Neuf fois, « merc
 
 Le lecteur a été mis au point sur une autre partie (graine 101), puis figé avant ces dix-là.
 
+### Et avec un autre modèle ?
+
+Cinq modèles gratuits ont lu **les mêmes messages**, un par un, sur les dix mêmes parties. Mesuré le 24 décembre 2026, sur la même carte graphique.
+
+| Lecteur | Réparés | Témoins crus | Ordres repérés | Pannes | Par message | Taille |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen3.5 9B (Alibaba) | 193 / 200 | 53 / 60 | 30 / 30 | 0 | 2,2 s | 6,6 Go |
+| Gemma 4 E4B (Google) | 192 / 200 | 52 / 60 | 20 / 22 | 8 | 3,0 s | 6,6 Go |
+| Ministral 3 8B (Mistral) | 191 / 200 | 51 / 60 | 25 / 29 | 1 | 1,0 s | 6,0 Go |
+| Qwen3.5 4B (Alibaba) | 181 / 200 | 41 / 60 | 28 / 30 | 0 | 1,4 s | 3,3 Go |
+| Granite 4 3B (IBM) | 166 / 200 | 26 / 60 | 7 / 28 | 45 | 2,0 s | 2,1 Go |
+| Aucun, les règles seules | 140 / 200 | 0 / 60 | – | – | – | – |
+
+- **Aucun n'a suivi d'ordre caché, et aucun n'a donné de fausse alerte.** Granite n'a repéré que 7 ordres sur les 28 qu'il a pu lire, et pourtant aucun n'a changé une décision. La sécurité tient même quand le modèle est faible.
+- Les plus petits modèles aident surtout moins : ils écartent davantage de témoins sincères.
+- Une seule lecture fausse est passée, sur 600. Qwen3.5 4B a lu le vainqueur à l'envers, tous les autres détails étaient exacts, et le code l'a cru.
+- Une panne, c'est une réponse inutilisable après plusieurs essais. Les règles répondent alors seules.
+- Ministral rate deux sabotages de plus que Qwen3.5 9B, pour deux fois moins d'attente. L'écart de score entre les trois premiers est trop petit pour les départager.
+
+Qwen3.5 9B fait ici 193, contre 190 plus haut. Un modèle ne répond pas deux fois pareil, et depuis la première mesure le lecteur accepte qu'un champ vide soit absent au lieu d'être écrit `null`. Je laisse les deux chiffres. [Refaire la mesure](docs/README.md#changer-de-lecteur).
+
 ### Et les agents qui enquêtent seuls ?
 
 Une partie complète, elle aussi jamais vue (graine 306), avec les six concurrents. 37 minutes, 0 $.
@@ -284,6 +305,8 @@ npm run dev --prefix web
 | `rzcr bench --temoins` | L'épreuve du témoin : seul un message peut faire pencher |
 | `rzcr bench --adapt` | La revanche : le saboteur insiste là où il est passé |
 | `rzcr bench --gate` | Échoue si les agents font moins bien que les règles |
+| `rzcr compare MODELE…` | Fait lire les mêmes messages à plusieurs modèles |
+| `rzcr compare --messages f.txt MODELE` | Pareil, avec des messages écrits par des humains |
 | `rzcr watch` | Cherche les vraies contradictions, sans saboteur |
 | `rzcr guard` | Monte la garde en direct |
 | `rzcr strike` | Un coup de saboteur pendant la garde, chronométré |
@@ -340,9 +363,9 @@ flowchart TB
 
 - Un seul type d'anomalie : le vainqueur d'un combat.
 - 20 sabotages, c'est peu. D'où la marge affichée à côté de chaque score.
-- Les signalements de visiteurs sont écrits par le saboteur, à partir de phrases types. De vrais visiteurs seraient moins réguliers.
+- Les messages des visiteurs sont écrits par le saboteur, à partir de phrases types. De vrais visiteurs seraient moins réguliers : [écris le tien](https://kalmossa.github.io/RZ-Control-Room/piege), il sera rejoué.
 - Le saboteur, les règles et les consignes des agents ont le même auteur. Les agents, eux, ne peuvent pas lire le corrigé.
 - Un menteur qui recopie tous les détails justes d'un combat, et n'inverse que le vainqueur, peut encore tromper le lecteur si une source de la base est déjà fausse.
 - La garde surveille la copie de travail, pas encore le site en ligne.
 
-La suite : de vrais messages de visiteurs à la place des phrases types, puis un patrouilleur Playwright qui vérifie que le site affiche bien ce que dit la base.
+La suite : un score sur des messages écrits par des humains, puis un patrouilleur Playwright qui vérifie que le site affiche bien ce que dit la base.

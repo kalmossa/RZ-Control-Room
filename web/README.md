@@ -92,7 +92,9 @@ uv run python web/demo/demo.py exporter      # écrit web/demo/site
 uv run python web/demo/demo.py publier       # exporte et envoie sur la branche gh-pages
 ```
 
-Ce sont les mêmes écrans que l'application : [`replay.ts`](src/lib/server/replay.ts) remplace seulement la lecture de la base par celle du fichier. Deux pages n'existent que là : l'accueil, qui raconte un piège vraiment arrivé dans la partie, et le défi, cinq dossiers à juger avant de voir la réponse des agents. Le défi prend le premier dossier de chaque genre de message, pas ceux où les agents échouent.
+Ce sont les mêmes écrans que l'application : [`replay.ts`](src/lib/server/replay.ts) remplace seulement la lecture de la base par celle du fichier. Trois pages n'existent que là : l'accueil, qui raconte un piège vraiment arrivé dans la partie, « Piège-les », où l'on écrit un message pour l'IA, et le défi, cinq dossiers à juger avant de voir la réponse des agents. Le défi prend le premier dossier de chaque genre de message, pas ceux où les agents échouent.
+
+Elle existe en français et [en anglais](https://kalmossa.github.io/RZ-Control-Room/en/). C'est la même interface, construite deux fois : chaque texte porte ses deux langues, côte à côte dans le code. Les agents ont répondu en français, et leurs textes sont traduits dans [`demo/anglais.json`](demo/anglais.json). S'il en manque un, l'export s'arrête.
 
 Une autre différence : le corrigé du saboteur voyage avec la page, pour que le visiteur le découvre après avoir répondu.
 
@@ -137,6 +139,8 @@ Puis http://localhost:5180. Les réglages viennent du `.env` à la racine, cré�
 | `src/lib/Changes.svelte` | Ce qu'une correction va changer |
 | `src/lib/server/replay.ts` | La démo : lire une partie enregistrée |
 | `src/routes/defi` | La démo : le défi contre les agents |
+| `src/routes/piege` | La démo : écrire un message pour l'IA |
+| `src/lib/langue.ts` | Les deux langues de la démo |
 | `demo/demo.py` | Enregistrer une partie, l'exporter et la publier |
 | `src/lib/words.ts` | Tous les mots affichés |
 
