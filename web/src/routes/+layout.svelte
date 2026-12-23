@@ -11,11 +11,12 @@
 	let { data, children }: LayoutProps = $props();
 
 	const busy = $derived(data.activity.ok && data.activity.data.busy);
+	const guard = $derived(data.activity.ok && data.activity.data.guard);
 	const last = $derived(data.activity.ok ? data.activity.data.log.at(-1) : undefined);
 	const at = (path: string) => (page.url.pathname.startsWith(path) ? 'page' : undefined);
 
 	$effect(() => {
-		if (!busy) return;
+		if (!busy && !guard) return;
 		const timer = setInterval(invalidateAll, 1500);
 		return () => clearInterval(timer);
 	});
@@ -35,10 +36,11 @@
 			<span class="error">{data.activity.message}</span>
 		{:else}
 			<span class="soft" role="status">{busy ? (last ?? 'Au travail…') : ''}</span>
+			{#if guard}<b class="live">Garde en direct</b>{:else}
 			<form method="POST" action="/cases?/work">
 				<button class="button" name="kind" value="watch" disabled={busy}>Surveiller la base</button>
 				<button class="button" name="kind" value="bench" disabled={busy}>Lancer une partie</button>
-			</form>
+			</form>{/if}
 		{/if}
 	</div>
 </header>
@@ -58,6 +60,8 @@
 	nav span { color: var(--soft); }
 	.work { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 	.work form { display: flex; flex-wrap: wrap; gap: 8px; }
+	.live { padding: 6px 12px; background: var(--ink); color: var(--ground); border-radius: 3px; font-weight: 500; }
+	.live::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--brand); }
 	.notice { padding: 8px max(16px, 3vw); background: var(--sunk); color: var(--soft); }
 	main { padding: 28px max(16px, 3vw) 64px; }
 </style>

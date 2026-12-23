@@ -6,6 +6,7 @@ export interface Activity {
 	busy: boolean;
 	log: string[];
 	has_model: boolean;
+	guard: boolean;
 }
 
 export const load: LayoutServerLoad = async ({ depends }) => {

@@ -3,6 +3,12 @@
 	import { STATUS, resultText } from '#lib/words.ts';
 	import type { LayoutProps } from './$types';
 
+	const RUNS: Record<string, string> = {
+		bench: 'Partie contre le saboteur',
+		watch: 'Surveillance de la base',
+		guard: 'Garde en direct',
+		exam: 'Examen'
+	};
 	let { data, children }: LayoutProps = $props();
 
 	const groups = $derived(
@@ -17,8 +23,8 @@
 	<aside aria-label="Dossiers">
 		{#if data.run}
 			<p class="soft">
-				{data.run.kind === 'bench' ? 'Partie contre le saboteur' : 'Surveillance de la base'},
-				<span class="num">{data.run.scanned.toLocaleString('fr-FR')}</span> combats relus
+				{RUNS[data.run.kind] ?? data.run.kind},
+				<span class="num">{data.run.scanned.toLocaleString('fr-FR')}</span> {data.run.kind === 'guard' ? 'changements vérifiés' : 'combats relus'}
 			</p>
 		{/if}
 		{#each groups as group (group.status)}
