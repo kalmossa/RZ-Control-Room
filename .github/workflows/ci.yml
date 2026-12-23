@@ -28,6 +28,7 @@ jobs:
           uv run rzcr guard > garde.txt 2>&1 &
           for i in $(seq 40); do grep -q "pris son poste" garde.txt && break; sleep 1; done
           uv run rzcr strike --kind carte && uv run rzcr strike --kind fiche; code=$?
+          pkill -INT -f 'rzcr guard'; sleep 2
           cat garde.txt; exit $code
 
   web:
