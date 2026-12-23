@@ -7,7 +7,7 @@ const ORDER = ['awaiting', 'open', 'approved', 'rejected', 'closed', 'expired'];
 export const load: LayoutServerLoad = async ({ depends }) => {
 	depends('app:activity');
 	const run = await db.run.findFirst({
-		where: { kind: { in: ['bench', 'watch'] } },
+		where: { kind: { in: ['bench', 'watch', 'guard'] } },
 		orderBy: { startedAt: 'desc' },
 		include: { cases: { include: { decision: true }, orderBy: { createdAt: 'asc' } } }
 	});
