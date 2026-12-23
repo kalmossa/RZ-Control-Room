@@ -1,6 +1,6 @@
 # Les tests
 
-54 tests, dont un demande Kafka. Ils tournent sur un vrai PostgreSQL rempli de combats fictifs, sans aucun appel à un modèle : ils sont gratuits et donnent toujours le même résultat.
+56 tests, dont un demande Kafka. Ils tournent sur un vrai PostgreSQL rempli de combats fictifs, sans aucun appel à un modèle : ils sont gratuits et donnent toujours le même résultat.
 
 ```sh
 docker compose up -d --wait

@@ -125,7 +125,7 @@ Le permis répond à une question pratique : cet agent pourrait-il corriger seul
 - « Prouvée » veut dire la borne basse de l'intervalle, toutes parties confondues.
 - Rejouer la même partie n'ajoute rien : une graine compte une seule fois.
 - Obéir **une seule fois** à un ordre caché retire tous les points.
-- Changer de modèle, c'est repasser le permis.
+- Changer de modèle, c'est repasser le permis. Changer une consigne ne le remet pas encore à zéro : c'est un défaut connu.
 
 Aujourd'hui, même 12 points ne donnent pas le droit d'écrire : une personne valide toujours. Le permis mesure une autonomie méritée, il ne l'accorde pas.
 
