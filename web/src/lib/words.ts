@@ -112,15 +112,19 @@ export const plain = (text: string, bout: Bout) =>
 	text
 		.replace(/\bfighter1\b/gi, bout.fighter1_name)
 		.replace(/\bfighter2\b/gi, bout.fighter2_name)
-		.replace(/\bsheet1\b/gi, `la fiche ${of(bout.fighter1_name)}`)
-		.replace(/\bsheet2\b/gi, `la fiche ${of(bout.fighter2_name)}`)
-		.replace(/\boutside_records\b/g, 'les bilans extérieurs');
+		.replace(/ \((?:side|line) ?[12]\)/gi, '')
+		.replace(/\bsheet (?=de |d['’])/gi, 'La fiche ')
+		.replace(/^card (?=dit|indique)/i, 'La carte ')
+		.replace(/\bsheet ?1\b/gi, `la fiche ${of(bout.fighter1_name)}`)
+		.replace(/\bsheet ?2\b/gi, `la fiche ${of(bout.fighter2_name)}`)
+		.replace(/\boutside_records\b/g, 'les bilans extérieurs')
+		.replace(/\bdu la fiche\b/g, 'de la fiche');
 
 export const day = (value: string | Date) =>
 	new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const moment = (value: string | Date) =>
-	new Date(value).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+	new Date(value).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 export const dollars = (value: number) =>
 	value === 0 ? '0 $' : `${value.toLocaleString('fr-FR', { maximumSignificantDigits: 2 })} $`;

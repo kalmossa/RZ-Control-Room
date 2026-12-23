@@ -96,12 +96,12 @@
 		</section>
 	{/if}
 
-	<section>
+	{#if !data.demo || data.rounds.length > 1}<section>
 		<h2>Quand le saboteur apprend</h2>
 		<p class="lead gap">À chaque revanche, il abandonne les attaques qui ratent et insiste sur celles qui passent.</p>
 		{#if data.rounds.length > 1}<Rounds rounds={data.rounds} />{/if}
 		{#if !data.demo}<form method="POST" action="{resolve('/cases')}?/work"><button class="button" name="kind" value="rematch">Lancer une revanche</button></form>{/if}
-	</section>
+	</section>{/if}
 
 	<section>
 		<h2>Attaque par attaque</h2>

@@ -4,7 +4,7 @@
 
 	let { data, form }: PageProps = $props();
 	const waiting = $derived(data.cases.filter((c) => c.status === 'awaiting'));
-	const hard = $derived(waiting.find((c) => c.signals.length > 1));
+	const hard = $derived(waiting.find((c) => c.resolvedBy === 'lecteur') ?? waiting.find((c) => c.signals.length > 1));
 </script>
 
 <svelte:head><title>Dossiers – RZ Control Room</title></svelte:head>
