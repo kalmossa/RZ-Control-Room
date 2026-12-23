@@ -91,6 +91,36 @@ async def watch(rt: Runtime, limit: int = 50, say: Progress = lambda _: None) ->
     return run_id, opened
 
 
+async def exam(rt: Runtime, say: Progress = lambda _: None) -> list[dict[str, Any]]:
+    """Repasse les vrais dossiers déjà tranchés par une personne. Un refus d'hier est un test d'aujourd'hui."""
+    async with aconnect("engine") as conn:
+        known = await (
+            await conn.execute(
+                """select distinct on (l.bout_id) l.bout_id, l.answer
+                   from memory.lessons l join control.decisions d on d.id = l.decision_id
+                   join control.cases c on c.id = d.case_id join control.runs r on r.id = c.run_id
+                   where r.kind = 'watch' order by l.bout_id, l.decision_id desc"""
+            )
+        ).fetchall()
+    if not known:
+        return []
+    await _clear_ground()
+    run_id = await _start("exam", None)
+    results: list[dict[str, Any]] = []
+    try:
+        await _work(rt, run_id, "watch", [k["bout_id"] for k in known], say)
+        async with aconnect("engine") as conn:
+            cases = await (
+                await conn.execute("select bout_id, final from control.cases where run_id = %s", [run_id])
+            ).fetchall()
+        final = {c["bout_id"]: c["final"] for c in cases}
+        results = [{**k, "now": final.get(k["bout_id"], "undetermined")} for k in known]
+    finally:
+        await _finish(run_id, {"exam": results} if results else {})
+        await _clear_ground()  # ces dossiers ont déjà leur décision : personne n'est à déranger
+    return results
+
+
 # Un combat relié des deux côtés, dont la carte et les fiches ne disent pas la même chose.
 SUSPECTS: LiteralString = """
 select b.id from arena.bouts b
@@ -184,7 +214,7 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
         cases = await (await conn.execute("select * from control.cases where run_id = %s", [run_id])).fetchall()
         turns = await (
             await conn.execute(
-                """select t.case_id, t.kind, t.agent, t.content, t.cost_usd from control.turns t
+                """select t.case_id, t.kind, t.agent, t.content, t.cost_usd, t.trace_id from control.turns t
                    join control.cases c on c.id = t.case_id where c.run_id = %s order by t.id""",
                 [run_id],
             )
@@ -225,6 +255,7 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
                     "duo": total,
                     "cascade": 0.0 if d and rules.conclusive(d) else total,
                 },
+                trace=first["trace_id"] if first else None,
             )
         )
     return found
@@ -232,6 +263,9 @@ async def judged(run_id: UUID, game: UUID) -> list[Judged]:
 
 async def _grade(run_id: UUID, game: UUID) -> dict[str, Any]:
     cases = await judged(run_id, game)
+    for c in cases:  # chaque enquête porte sa note : dans Langfuse, on filtre les fausses pour les relire
+        if c["trace"]:
+            tracing.score(c["trace"], "juste", float(c["answers"].get("duo") == c["truth"]), c["kind"])
     async with aconnect("engine") as conn:
         failures = await (
             await conn.execute(

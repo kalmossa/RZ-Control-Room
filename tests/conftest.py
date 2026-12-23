@@ -7,9 +7,7 @@ import asyncio
 import os
 import subprocess
 
-TEMPLATE = "control_room_test_modele"
-DB_NAME = "_".join(filter(None, ["control_room_test", os.environ.get("PYTEST_XDIST_WORKER")]))
-os.environ["DB_NAME"] = DB_NAME
+os.environ["DB_NAME"] = "_".join(filter(None, ["control_room_test", os.environ.get("PYTEST_XDIST_WORKER")]))
 os.environ["INVESTIGATOR_MODEL"] = os.environ["CONTRADICTOR_MODEL"] = "test/scripted"
 os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
 
@@ -19,6 +17,9 @@ import pytest
 from rzcr import demo_data, saboteur, setup
 from rzcr.config import ROOT, settings
 from rzcr.db import close_pools, run
+
+TEMPLATE = "control_room_test_modele"
+DB_NAME = os.environ["DB_NAME"]
 
 
 def pytest_asyncio_loop_factories(config, item):

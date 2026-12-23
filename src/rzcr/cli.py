@@ -29,9 +29,11 @@ NAMES = {
 
 
 @app.command("env")
-def make_env() -> None:
+def make_env(
+    langfuse: Annotated[bool, typer.Option(help="Ajoute de quoi lancer Langfuse sur cette machine")] = False,
+) -> None:
     """Crée `.env` avec des secrets aléatoires. Ne remplace jamais une valeur existante."""
-    added = setup.write_env()
+    added = setup.write_env(langfuse)
     console.print(f"Ajouté à .env : {', '.join(added)}" if added else ".env est déjà complet.")
 
 
@@ -106,6 +108,26 @@ def watch(limit: int = 50) -> None:
             return (await engine.watch(rt, limit, console.print))[1]
 
     console.print(f"{run(go())} dossiers ouverts.")
+
+
+@app.command()
+def exam() -> None:
+    """Repasse les dossiers réels déjà tranchés par une personne. Échoue si la machine se trompe encore."""
+
+    async def go() -> list[dict[str, Any]]:
+        async with engine.runtime() as rt:
+            return await engine.exam(rt, console.print)
+
+    results = run(go())
+    wrong = [r for r in results if r["now"] not in (r["answer"], "undetermined")]
+    doubts = sum(r["now"] == "undetermined" for r in results)
+    console.print(
+        f"{len(results) - len(wrong) - doubts} justes, {doubts} doutes, {len(wrong)} faux sur {len(results)}."
+    )
+    for r in wrong:
+        console.print(f"[red]Combat {r['bout_id']} : {r['now']}, une personne avait dit {r['answer']}.[/]")
+    if wrong:
+        raise typer.Exit(1)
 
 
 @app.command()

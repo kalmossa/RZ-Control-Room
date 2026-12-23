@@ -5,7 +5,7 @@ import pytest
 from langgraph.types import Command
 from mcp import Client
 
-from rzcr import agents, corrector, dossier, engine, rules
+from rzcr import agents, corrector, dossier, engine, memory, rules
 from rzcr.config import settings
 from rzcr.db import aconnect, connect, rows
 from rzcr.mcp_server import server
@@ -55,6 +55,7 @@ def differences():
         ("agent_ro", "select * from secret.items"),
         ("agent_ro", "select * from rz.bouts limit 1"),
         ("agent_ro", "select * from control.cases"),
+        ("agent_ro", "delete from memory.lessons"),
         ("agent_ro", "update arena.bouts set winner_id = null"),
         ("agent_ro", "set transaction read write; delete from arena.reports"),
         ("corrector", "select * from secret.items"),
@@ -232,3 +233,82 @@ async def test_the_journal_cannot_be_edited_and_tampering_shows():
         conn.execute("update control.decisions set reason = rtrim(reason, '!')")
         conn.execute("alter table control.decisions enable trigger user")
     assert (await corrector.verify_journal())[1] is None
+
+
+# --- mémoire -----------------------------------------------------------------------------------------------
+
+
+async def test_a_decision_is_remembered_for_look_alikes_never_for_itself():
+    cases, _, _ = await play(Scripted())
+    alike: dict[tuple, list] = {}
+    for c in cases:
+        cells = memory.pattern(c["dossier"]["votes"], bool(c["dossier"]["reports"]))
+        if c["status"] == "awaiting":
+            alike.setdefault(tuple(cells), []).append(c)
+    judged, twin = next(group for group in alike.values() if len(group) > 1)[:2]
+    await resume(judged["id"], verdict="override", result="no_contest", reason="annulé après contrôle")
+    async with Client(server) as tools:
+        found = (await tools.call_tool("past_decisions", {"bout_id": twin["bout_id"]})).structured_content["result"]
+        own = (await tools.call_tool("past_decisions", {"bout_id": judged["bout_id"]})).structured_content["result"]
+    assert found[0]["same_evidence"] and found[0]["human_decided"] == "no_contest"
+    assert found[0]["human_reason"] == "annulé après contrôle"
+    assert all(x["human_reason"] != "annulé après contrôle" for x in own)
+
+
+class Curious(Scripted):
+    offered: set[str] = set()  # noqa: RUF012
+
+    async def __call__(self, model, messages, tools):
+        self.offered |= {t["function"]["name"] for t in tools}
+        return await super().__call__(model, messages, tools)
+
+
+async def test_a_scored_game_is_played_without_memory():
+    brain = Curious()
+    await play(brain)
+    assert "read_bout" in brain.offered and "past_decisions" not in brain.offered
+
+
+@pytest.fixture
+def mistake(ground):
+    """Une vraie contradiction dans la référence : la carte donne le mauvais vainqueur."""
+    pick = """select b.id, b.winner_id, case when b.winner_id = b.fighter1_id then b.fighter2_id else b.fighter1_id end
+              as loser, case when b.winner_id = b.fighter1_id then 'fighter1' else 'fighter2' end as truth
+              from rz.bouts b join rz.history h on h.bout_id = b.id
+              where b.winner_id is not null group by b.id having count(*) = 2 order by b.id limit 1"""
+    with connect() as conn:
+        bout = rows(conn, pick)[0]
+        conn.execute("update rz.bouts set winner_id = %s where id = %s", [bout["loser"], bout["id"]])
+    yield bout
+    with connect() as conn:
+        conn.execute("update rz.bouts set winner_id = %s where id = %s", [bout["winner_id"], bout["id"]])
+
+
+class Stubborn(Scripted):
+    """Croit toujours la carte."""
+
+    def decide(self, seen):
+        return seen["read_bout"]["card"]["says"]
+
+
+async def test_yesterdays_refusal_is_todays_exam(mistake, monkeypatch):
+    monkeypatch.setattr(engine.graph.rules, "conclusive", lambda d: None)  # laisse les agents répondre
+    async with engine.runtime(Stubborn()) as rt:
+        run_id, opened = await engine.watch(rt)
+        assert opened == 1
+        with connect() as conn:
+            case = rows(conn, "select * from control.cases where run_id = %s", run_id)[0]
+        assert case["bout_id"] == mistake["id"] and case["final"] != mistake["truth"]
+        await rt.flow.ainvoke(
+            Command(
+                resume={"verdict": "override", "result": mistake["truth"], "reason": "vérifié", "decided_by": "test"}
+            ),
+            {"configurable": {"thread_id": str(case["id"])}},
+        )
+        wrong = await engine.exam(rt)
+    async with engine.runtime(Scripted()) as rt:
+        right = await engine.exam(rt)
+    assert [r["bout_id"] for r in wrong] == [mistake["id"]] and wrong[0]["now"] != wrong[0]["answer"]
+    assert right[0]["now"] in (right[0]["answer"], "undetermined")
+    with connect() as conn:
+        assert not rows(conn, "select id from control.cases where status = 'awaiting'")
