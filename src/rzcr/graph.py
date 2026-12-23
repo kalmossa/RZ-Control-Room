@@ -171,15 +171,14 @@ def answers_of(d: dossier.Dossier, state: State) -> dict[str, str]:
 
 def _final(state: State, d: dossier.Dossier) -> tuple[str, str, float | None, str]:
     claim = state.get("revision") or state.get("claim")
-    if claim is None:
-        sure = state.get("sure")
-        if sure:
-            source = "les bilans notés chez les adversaires" if d.votes["seen1"] or d.votes["seen2"] else "les sources"
-            return sure, "regles", None, f"Tranché sans IA : {source} donnent un seul résultat possible."
-        return "undetermined", "personne", None, "Les règles ne suffisent pas, et aucun agent n'a pu conclure."
-    answer = duo_answer(state)
+    if claim is None and (sure := state.get("sure")):
+        source = "les bilans notés chez les adversaires" if d.votes["seen1"] or d.votes["seen2"] else "les sources"
+        return sure, "regles", None, f"Tranché sans IA : {source} donnent un seul résultat possible."
     if state.get("error"):
         return "undetermined", "panne", None, "Un agent s'est arrêté avant la fin. À trancher à la main."
+    if claim is None:
+        return "undetermined", "personne", None, "Les règles ne suffisent pas, et aucun modèle n'est réglé."
+    answer = duo_answer(state)
     if answer == "undetermined" and _disagree(state):
         return answer, "desaccord", None, "Les deux agents ne sont pas d'accord. " + claim["summary"]
     return answer, "agents", claim["confidence"], claim["summary"]

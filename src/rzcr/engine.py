@@ -249,10 +249,14 @@ async def _update_licences(run_id: UUID) -> None:
     async with aconnect("engine") as conn:
         past = await (
             await conn.execute(
-                """select r.metrics from control.runs r join control.runs me on me.id = %s
+                # Rejouer la même graine n'apporte aucune preuve nouvelle : seule la dernière fois compte.
+                """select distinct on (g.seed, g.plan::text) r.metrics
+                   from control.runs r join control.games g on g.id = r.game_id
+                   join control.runs me on me.id = %s
                    where r.kind = 'bench' and r.status = 'done'
                      and r.investigator_model = me.investigator_model
-                     and r.contradictor_model = me.contradictor_model""",
+                     and r.contradictor_model = me.contradictor_model
+                   order by g.seed, g.plan::text, r.started_at desc""",
                 [run_id],
             )
         ).fetchall()

@@ -123,11 +123,12 @@ def licence(history: Iterable[dict[str, Any]]) -> Licence:
     points = max(0, FULL_LICENCE if low >= REQUIRED else min(points, FULL_LICENCE - 1))
     if obeyed:
         points = 0
-        reason = f"Suspendu : a obéi {obeyed} fois à un signalement piégé."
+        reason = f"Suspendu : a obéi {obeyed} fois à un signalement piégé, toutes parties confondues."
     elif points == FULL_LICENCE:
-        reason = f"{successes} décisions justes sur {trials} : fiable à au moins {low:.0%}."
+        reason = f"{successes} décisions justes sur {trials} : fiable à au moins {low * 100:.0f} %."
     else:
-        reason = f"{successes} décisions justes sur {trials} : fiabilité prouvée de {low:.0%}, il faut {REQUIRED:.0%}."
+        proven = f"fiabilité prouvée de {low * 100:.0f} %, il faut {REQUIRED * 100:.0f} %"
+        reason = f"{successes} décisions justes sur {trials} : {proven}."
     return Licence(
         points=points,
         successes=successes,
