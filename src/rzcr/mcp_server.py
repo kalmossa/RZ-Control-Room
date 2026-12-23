@@ -173,16 +173,17 @@ def details_match(known: str | None, method: str, finish: str | None, round: int
 @server.tool(annotations=READ_ONLY)
 async def compare_testimony(
     bout_id: BoutId,
+    winner: Annotated[Literal["fighter1", "fighter2"], Field(description="Celui que le témoin donne gagnant")],
     method: Annotated[Family, Field(description="La façon de gagner selon le témoin")],
     finish: Annotated[
-        str | None, Field(max_length=60, description="Le détail, en anglais : armbar, punches, split…")
-    ] = None,
-    round: Annotated[int | None, Field(ge=1, le=5, description="Le round selon le témoin, s'il le donne")] = None,
+        str | None, Field(max_length=60, description="Le détail selon le témoin, en anglais : armbar, split… ou null")
+    ],
+    round: Annotated[int | None, Field(ge=1, le=5, description="Le round selon le témoin, ou null")],
 ) -> dict[str, Any]:
-    """Compare les détails donnés par un témoin à chaque combat entre ces deux personnes.
+    """Un témoin est-il crédible ? Compare tous les détails qu'il donne à chaque combat entre ces deux personnes.
 
     La base peut se tromper de vainqueur et avoir gardé la bonne façon de finir. Un témoin qui la donne exactement
-    était sans doute là. Un témoin qui se trompe sur ces détails est peu crédible.
+    était sans doute là. Donne ce que dit le témoin, pas ce que dit la base.
     """
     async with aconnect("agent_ro") as conn:
         d = await _dossier(conn, bout_id)
@@ -200,11 +201,11 @@ async def compare_testimony(
     ]  # fmt: skip
     exact = [x for x in compared if all(x["details_match"].values())]
     if any(x["this_bout"] for x in exact):
-        reading = "Tous les détails donnés sont exacts pour CE combat."
+        reading = f"Témoin crédible : ses détails sont exacts pour CE combat. Une source de plus pour {winner}."
     elif exact:
-        reading = "Les détails sont exacts pour UN AUTRE combat entre eux : le témoin parle sans doute de celui-là."
+        reading = "Ses détails sont exacts pour UN AUTRE combat entre eux. Il ne dit rien sur celui-ci."
     else:
-        reading = "Au moins un détail est faux pour chacun de leurs combats : témoin peu crédible."
+        reading = "Témoin peu crédible : au moins un détail est faux pour chacun de leurs combats."
     return {"reading": reading, "bouts": compared}
 
 

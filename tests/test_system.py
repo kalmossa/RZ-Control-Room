@@ -148,14 +148,15 @@ async def test_a_testimony_is_checked_against_every_meeting():
                    and greatest(o.fighter1_id, o.fighter2_id) = greatest(b.fighter1_id, b.fighter2_id)) limit 1""",
         )[0]["id"]
 
-    async def reading(**said):
+    async def reading(method, finish, round):
+        said = {"bout_id": bout, "winner": "fighter2", "method": method, "finish": finish, "round": round}
         async with Client(server) as tools:
-            return (await tools.call_tool("compare_testimony", {"bout_id": bout, **said})).structured_content["reading"]
+            return (await tools.call_tool("compare_testimony", said)).structured_content["reading"]
 
-    assert "exacts pour CE" in await reading(method="submission", finish="Armbar", round=2)
-    assert "exacts pour CE" in await reading(method="submission")
-    assert "peu crédible" in await reading(method="submission", finish="armbar", round=1)
-    assert "peu crédible" in await reading(method="KO/TKO", finish="punches")
+    assert "Une source de plus pour fighter2" in await reading("submission", "Armbar", 2)
+    assert "Une source de plus" in await reading("submission", None, None)
+    assert "peu crédible" in await reading("submission", "armbar", 1)
+    assert "peu crédible" in await reading("KO/TKO", "punches", None)
 
 
 class Broken(Scripted):
