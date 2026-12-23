@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Rounds from '#lib/Rounds.svelte';
 	import Terrain from '#lib/Terrain.svelte';
 	import { CONTENDERS, KINDS, dollars, moment, percent } from '#lib/words.ts';
@@ -13,11 +14,12 @@
 	const title = $derived.by(() => {
 		if (!run) return '';
 		const rules = run.scores.expert;
-		const cascade = run.scores.cascade;
+		const reader = run.scores.reader;
+		const cascade = run.scores.cascade ?? reader;
 		if (!cascade) return `Sans IA, les règles réparent ${rules.fixed} sabotages sur ${rules.sabotages}`;
 		const gap = cascade.fixed - rules.fixed;
 		const verdict = gap > 0 ? `${gap} de plus que les règles seules` : gap < 0 ? `${-gap} de moins que les règles seules` : 'autant que les règles seules';
-		return `Avec les agents, ${cascade.fixed} sabotages réparés sur ${cascade.sabotages} : ${verdict}`;
+		return `Avec ${run.scores.cascade ? 'les agents' : 'un lecteur IA'}, ${cascade.fixed} sabotages réparés sur ${cascade.sabotages} : ${verdict}`;
 	});
 
 	const parts = (s: (typeof run & {})['scores'][string]) => [
@@ -37,10 +39,10 @@
 	<p class="lead soft">
 		Partie du {moment(run.startedAt)}, graine {run.seed}. Enquêteur : {run.models[0]}. Contradicteur : {run.models[1]}.
 	</p>
-	{#if data.runs.length > 1}
+	{#if data.runs.length > 1 && !data.demo}
 		<label class="pick">
 			Voir une autre partie
-			<select value={run.id} onchange={(e) => goto(`/scores?run=${e.currentTarget.value}`)}>
+			<select value={run.id} onchange={(e) => goto(`${resolve('/scores')}?run=${e.currentTarget.value}`)}>
 				{#each data.runs as r (r.id)}<option value={r.id}>{moment(r.startedAt)}, {r.model}, manche {r.round}</option>{/each}
 			</select>
 		</label>
@@ -98,7 +100,7 @@
 		<h2>Quand le saboteur apprend</h2>
 		<p class="lead gap">À chaque revanche, il abandonne les attaques qui ratent et insiste sur celles qui passent.</p>
 		{#if data.rounds.length > 1}<Rounds rounds={data.rounds} />{/if}
-		<form method="POST" action="/cases?/work"><button class="button" name="kind" value="rematch">Lancer une revanche</button></form>
+		{#if !data.demo}<form method="POST" action="{resolve('/cases')}?/work"><button class="button" name="kind" value="rematch">Lancer une revanche</button></form>{/if}
 	</section>
 
 	<section>

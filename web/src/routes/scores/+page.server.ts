@@ -1,5 +1,6 @@
 import { call } from '#lib/server/api.ts';
 import { db } from '#lib/server/db.ts';
+import { isDemo, replay } from '#lib/server/replay.ts';
 import type { PageServerLoad } from './$types';
 
 export interface Score {
@@ -32,13 +33,18 @@ export interface Cell {
 
 export const load: PageServerLoad = async ({ url, depends }) => {
 	depends('app:activity');
+	const wanted = isDemo ? null : url.searchParams.get('run');
+	return (await replay('scores', () => read(wanted))) ?? { cells: [], rounds: [], runs: [], run: undefined };
+};
+
+async function read(wanted: string | null) {
 	const runs = await db.run.findMany({
 		where: { kind: 'bench', status: 'done' },
 		orderBy: { startedAt: 'desc' },
 		take: 20,
 		include: { game: true, permits: true }
 	});
-	const run = runs.find((r) => r.id === url.searchParams.get('run')) ?? runs[0];
+	const run = runs.find((r) => r.id === wanted) ?? runs[0];
 	const cells = run ? await call<Cell[]>(`/runs/${run.id}/terrain`) : null;
 
 	// La série de manches dont fait partie cette partie : de la première jusqu'à elle.
@@ -59,4 +65,4 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 			permits: run.permits
 		}
 	};
-};
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { STATUS, resultText } from '#lib/words.ts';
 	import type { LayoutProps } from './$types';
@@ -32,7 +33,7 @@
 			<ul>
 				{#each group.cases as c (c.id)}
 					<li>
-						<a href="/cases/{c.id}" aria-current={page.params.id === c.id ? 'page' : undefined}>
+						<a href={resolve('/cases/[id]', { id: c.id })} aria-current={page.params.id === c.id ? 'page' : undefined}>
 							<span class="names">
 								<span class="red">{c.bout.fighter1_name}</span>
 								<span class="blue">{c.bout.fighter2_name}</span>

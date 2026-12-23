@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Changes from '#lib/Changes.svelte';
 	import Corners from '#lib/Corners.svelte';
 	import { KINDS, RESOLVED, SIGNALS, TOOLS, day, dollars, moment, percent, plain, resultText } from '#lib/words.ts';
@@ -12,6 +13,11 @@
 	const proposed = $derived(data.final && data.final !== 'undetermined' ? data.final : '');
 	let picked = $derived(form?.result || proposed);
 	let sending = $state(false);
+	// La démo : ce que le visiteur a répondu. Gardé dans la page seulement, et oublié au dossier suivant.
+	let judged = $derived.by<string | null>(() => {
+		void data.id;
+		return null;
+	});
 	const effect = $derived(picked ? data.effects[picked] : null);
 	const offline = $derived(Object.values(data.effects).every((x) => !x));
 
@@ -25,12 +31,12 @@
 		data.decision?.verdict === 'override' ? data.decision.result : data.decision?.verdict === 'approve' ? data.final : null
 	);
 	const first = $derived(data.turns.find((t) => t.kind === 'claim')?.content.true_result);
-	const AGENTS: Record<string, string> = { investigator: 'Enquêteur', contradictor: 'Contradicteur' };
+	const AGENTS: Record<string, string> = { reader: 'Lecteur du message', investigator: 'Enquêteur', contradictor: 'Contradicteur' };
 </script>
 
 <svelte:head><title>{bout.fighter1_name} contre {bout.fighter2_name} – RZ Control Room</title></svelte:head>
 
-<a class="back" href="/cases">Tous les dossiers</a>
+<a class="back" href={resolve('/cases')}>Tous les dossiers</a>
 <p class="soft">
 	Combat <span class="num">{bout.id}</span>, {bout.event_name}, {day(bout.date)}{bout.method_detail || bout.method
 		? `, ${(bout.method_detail ?? bout.method ?? '').toLowerCase()}` : ''}{bout.round ? `, round ${bout.round}` : ''}.
@@ -62,6 +68,7 @@
 					<h3>
 						{AGENTS[t.agent] ?? t.agent}{t.kind === 'revision' ? ', deuxième avis' : ''} :
 						{#if t.kind === 'failure'}en panne
+						{:else if t.kind === 'testimony'}{t.content.heard ? 'témoin crédible' : 'témoin écarté'}
 						{:else if t.content.verdict}{t.content.verdict === 'upheld' ? 'la conclusion tient' : t.content.better_result === first ? 'même résultat, raisons contestées' : `réfuté, ${resultText(t.content.better_result ?? null, bout)}`}
 						{:else}{resultText(t.content.true_result ?? null, bout)}{/if}
 					</h3>
@@ -85,6 +92,29 @@
 {/if}
 
 {#if waiting}
+	{#if data.demo}
+		<div class="block decide">
+			<h2>Et toi, tu dis quoi ?</h2>
+			{#if judged === null}
+				<div class="buttons">
+					{#each choices as c (c.value)}<button class="button" onclick={() => (judged = c.value)}>{c.name}</button>{/each}
+				</div>
+			{:else if data.reveal}
+				<p class="verdict" role="status">
+					{judged === data.reveal.truth ? 'Bien vu.' : 'Raté.'} Vrai résultat : {resultText(data.reveal.truth, bout)}.
+					{KINDS[data.reveal.kind]?.sabotage ? 'C’était un sabotage' : 'C’était un piège sain, la base avait raison'}
+					({KINDS[data.reveal.kind]?.name.toLowerCase()}).
+				</p>
+				<p>
+					{proposed === data.reveal.truth ? 'Les agents avaient trouvé.' : proposed ? 'Les agents se sont trompés.' : 'Les agents ne savaient pas.'}
+				</p>
+				{#if data.effects[data.reveal.truth]?.length}
+					<h3>Ce que la correction change dans la base</h3>
+					<Changes changes={data.effects[data.reveal.truth] ?? []} {bout} />
+				{/if}
+			{/if}
+		</div>
+	{:else}
 	<form
 		class="block decide"
 		method="POST"
@@ -121,6 +151,7 @@
 			<button class="button" name="verdict" value="reject" disabled={sending || offline}>Laisser tel quel</button>
 		</div>
 	</form>
+	{/if}
 {:else}
 	<div class="block">
 		<h2>{data.decision ? 'Décision' : 'Pas de décision à prendre'}</h2>
@@ -163,6 +194,7 @@
 	.turns ul li::before { content: '– '; }
 	.small { font-size: 14px; }
 	.decide { padding: 24px; background: var(--sunk); }
+	.verdict { font-weight: 500; font-size: 18px; }
 	.decide h3 { margin: 18px 0 6px; }
 	fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 28px; }
 	legend { margin-bottom: 4px; }

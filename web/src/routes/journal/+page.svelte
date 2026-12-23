@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { moment, resultText } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -28,7 +29,7 @@
 					<tr>
 						<td class="num">{moment(d.createdAt)}</td>
 						<td>{d.decidedBy}</td>
-						<td><a href="/cases/{d.caseId}">{d.bout.fighter1_name} contre {d.bout.fighter2_name}</a></td>
+						<td><a href={resolve('/cases/[id]', { id: d.caseId })}>{d.bout.fighter1_name} contre {d.bout.fighter2_name}</a></td>
 						<td>{VERDICTS[d.verdict]}{d.verdict === 'reject' ? '' : `, ${resultText(d.result, d.bout)}`}</td>
 						<td class="reason">{d.reason}</td>
 						<td><code>{d.hash}</code></td>

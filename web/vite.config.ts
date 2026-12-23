@@ -9,7 +9,9 @@ export default defineConfig({
 			compilerOptions: {
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// La démo en ligne vit dans un sous-dossier : https://…github.io/RZ-Control-Room
+			paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}`, relative: false }
 		})
 	]
 });

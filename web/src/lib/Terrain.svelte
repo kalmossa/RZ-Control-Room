@@ -1,5 +1,6 @@
 <!-- La partie vue du ciel : un carré par combat, au bon endroit, avec son sort. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { CONTENDERS, FATES, KINDS } from './words';
 
 	interface Cell {
@@ -27,7 +28,7 @@
 	{#each cells as cell, i (i)}
 		{const label = $derived(`${KINDS[cell.kind]?.name ?? cell.kind} : ${FATES[fateOf(cell)]}`)}
 		<li class={fateOf(cell)} title={label}>
-			{#if cell.case_id}<a href="/cases/{cell.case_id}" aria-label={label}></a>{/if}
+			{#if cell.case_id}<a href={resolve('/cases/[id]', { id: cell.case_id })} aria-label={label}></a>{/if}
 		</li>
 	{/each}
 </ul>

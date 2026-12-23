@@ -5,6 +5,7 @@
 	import '../app.css';
 	import logo from '#lib/assets/logo.png';
 	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 
@@ -13,7 +14,7 @@
 	const busy = $derived(data.activity.ok && data.activity.data.busy);
 	const guard = $derived(data.activity.ok && data.activity.data.guard);
 	const last = $derived(data.activity.ok ? data.activity.data.log.at(-1) : undefined);
-	const at = (path: string) => (page.url.pathname.startsWith(path) ? 'page' : undefined);
+	const at = (path: '/cases' | '/scores' | '/journal') => (page.url.pathname.startsWith(resolve(path)) ? 'page' : undefined);
 
 	$effect(() => {
 		if (!busy && !guard) return;
@@ -25,26 +26,30 @@
 <svelte:head><link rel="icon" type="image/png" href={logo} /></svelte:head>
 
 <header>
-	<a class="logo" href="/cases"><img src={logo} alt="RoundZero" width="40" height="40" /> Control Room</a>
+	<a class="logo" href={resolve('/cases')}><img src={logo} alt="RoundZero" width="40" height="40" /> Control Room</a>
 	<nav aria-label="Pages">
-		<a href="/cases" aria-current={at('/cases')}>Dossiers <span class="num">{data.waiting}</span></a>
-		<a href="/scores" aria-current={at('/scores')}>Scores</a>
-		<a href="/journal" aria-current={at('/journal')}>Journal</a>
+		<a href={resolve('/cases')} aria-current={at('/cases')}>Dossiers <span class="num">{data.waiting}</span></a>
+		<a href={resolve('/scores')} aria-current={at('/scores')}>Scores</a>
+		<a href={resolve('/journal')} aria-current={at('/journal')}>Journal</a>
 	</nav>
 	<div class="work">
-		{#if !data.activity.ok}
+		{#if data.demo}
+			<a class="button" href="https://github.com/kalmossa/RZ-Control-Room">Voir le code sur GitHub</a>
+		{:else if !data.activity.ok}
 			<span class="error">{data.activity.message}</span>
 		{:else}
 			<span class="soft" role="status">{busy ? (last ?? 'Au travail…') : ''}</span>
 			{#if guard}<b class="live">Garde en direct</b>{:else}
-			<form method="POST" action="/cases?/work">
+			<form method="POST" action="{resolve('/cases')}?/work">
 				<button class="button" name="kind" value="watch" disabled={busy}>Surveiller la base</button>
 				<button class="button" name="kind" value="bench" disabled={busy}>Lancer une partie</button>
 			</form>{/if}
 		{/if}
 	</div>
 </header>
-{#if data.activity.ok && !data.activity.data.has_model}
+{#if data.demo}
+	<p class="notice">Démo en lecture seule : une vraie partie, jouée par une IA locale. Les combattants sont fictifs.</p>
+{:else if data.activity.ok && !data.activity.data.has_model}
 	<p class="notice">Aucun modèle n’est réglé dans <code>.env</code> : les règles travaillent seules, sans agent.</p>
 {/if}
 <main>{@render children()}</main>
@@ -58,6 +63,7 @@
 	nav a[aria-current] { border-color: var(--ink); font-weight: 500; }
 	nav span { color: var(--soft); }
 	.work { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+	.work a { display: inline-flex; align-items: center; text-decoration: none; }
 	.work form { display: flex; flex-wrap: wrap; gap: 8px; }
 	.live { padding: 6px 12px; background: var(--ink); color: var(--ground); border-radius: 3px; font-weight: 500; }
 	.live::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--brand); }

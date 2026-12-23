@@ -1,6 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import { call } from '#lib/server/api.ts';
 import { db } from '#lib/server/db.ts';
+import { replay } from '#lib/server/replay.ts';
 import { langfuseUrl } from '#lib/server/env.ts';
 import type { Dossier } from '#lib/words.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -25,6 +27,7 @@ export interface TurnContent {
 	confidence?: number;
 	evidence?: Evidence[];
 	reason?: string;
+	heard?: string | null;
 }
 
 const RESULTS = ['fighter1', 'fighter2', 'draw', 'no_contest'] as const;
@@ -32,8 +35,14 @@ const UUID = /^[0-9a-f-]{36}$/;
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	if (!UUID.test(params.id)) error(404, 'Dossier inconnu');
+	const found = await replay(params.id, () => read(params.id));
+	if (!found) error(404, 'Dossier inconnu');
+	return { ...found, me: cookies.get('decided_by') ?? '' };
+};
+
+async function read(id: string) {
 	const c = await db.case.findUnique({
-		where: { id: params.id },
+		where: { id },
 		include: { turns: { orderBy: { id: 'asc' } }, decision: true, correction: true }
 	});
 	if (!c) error(404, 'Dossier inconnu');
@@ -72,10 +81,9 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		decision: c.decision,
 		changes: (c.correction?.changes ?? []) as unknown as Change[],
 		effects,
-		reveal: secret?.ok ? secret.data : null,
-		me: cookies.get('decided_by') ?? ''
+		reveal: secret?.ok ? secret.data : null
 	};
-};
+}
 
 export const actions: Actions = {
 	decide: async ({ request, params, cookies }) => {
@@ -98,6 +106,6 @@ export const actions: Actions = {
 		});
 		if (!answer.ok) return fail(409, { ...back, message: answer.message });
 		cookies.set('decided_by', by, { path: '/', maxAge: 60 * 60 * 24 * 365 });
-		redirect(303, `/cases/${params.id}`);
+		redirect(303, resolve('/cases/[id]', { id: params.id }));
 	}
 };
