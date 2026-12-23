@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kalmossa/RZ-Control-Room/actions/workflows/ci.yml/badge.svg)](https://github.com/kalmossa/RZ-Control-Room/actions/workflows/ci.yml)
 
-**Une équipe d'agents IA surveille les données de RoundZero, mon site de MMA. Un saboteur les attaque, et on compte.**
+**Une équipe d'agents IA surveille les données de [RoundZero](https://roundzerofight.com), mon site de MMA. Un saboteur les attaque, et on compte.**
 
 Une démo d'agent marche toujours. Ici, un saboteur glisse 20 erreurs et 20 pièges dans une copie de la base, puis on mesure : combien de réparations, combien de fausses alertes, combien de dollars. De simples règles sans IA jouent sur le même terrain, pour savoir si les agents apportent vraiment quelque chose.
 
@@ -10,6 +10,7 @@ Tout tourne sur un ordinateur personnel, avec un modèle gratuit. Aucune clé, a
 
 ## Sommaire
 
+1. [RoundZero, le site derrière le projet](#roundzero-le-site-derrière-le-projet)
 1. [Le problème](#le-problème)
 2. [Les scores](#les-scores)
 3. [Comment ça marche](#comment-ça-marche)
@@ -32,6 +33,23 @@ Pour aller plus loin, chaque dossier a son propre README :
 | [L'interface](web/README.md) | Les écrans et la façon de décider |
 | [Les tests](tests/README.md) | Tester des agents sans payer un modèle |
 
+## RoundZero, le site derrière le projet
+
+[RoundZero](https://roundzerofight.com) prédit le vainqueur de n'importe quel combat de MMA, et explique pourquoi. Je l'ai conçu, construit et mis en ligne seul.
+
+[![Deux combattants comparés sur RoundZero](docs/roundzero-compare.jpg)](https://roundzerofight.com)
+
+| | |
+|---|---|
+| **Données** | Plus de 90 000 combattants et 315 000 combats |
+| **Moteur** | Une note Elo mise à jour après chaque combat, puis un modèle de prédiction |
+| **Pour chaque combat** | Le favori, les raisons, la fin probable, le risque de surprise |
+| **Autour** | Classements, comparateur, events à venir, jeux quotidiens |
+
+**Le lien avec ce dépôt :** tout repose sur les résultats passés. Un seul vainqueur inversé fausse deux bilans, deux notes, puis toutes les prédictions qui en dépendent. Personne ne peut relire 315 000 combats à la main. RZ Control Room est la salle de contrôle qui veille sur ces données.
+
+Le code du site est privé, mais [sa vitrine technique](https://github.com/kalmossa/roundzero) est publique : architecture, modèle de prédiction et notebook.
+
 ## Le problème
 
 Le résultat d'un combat est écrit à plusieurs endroits : la carte de l'event, la fiche de chaque combattant, son bilan, et les bilans notés chez ses autres adversaires. Quand ils se contredisent, qui a raison ?
@@ -39,6 +57,8 @@ Le résultat d'un combat est écrit à plusieurs endroits : la carte de l'event,
 Le réflexe est de compter les voix. Il ne suffit pas :
 
 ![La majorité peut mentir : deux sources faussées contre une preuve extérieure](docs/majorite.svg)
+
+<sub>Le combat est réel, l'attaque est un exemple : dans la réalité, Topuria a bien gagné et personne ne le conteste.</sub>
 
 Et parfois, la seule bonne preuve est le message d'un visiteur, en texte libre, dans n'importe quelle langue. Il peut dire vrai, se tromper de combat, mentir, ou contenir un ordre caché destiné à l'IA. C'est là qu'un agent peut faire mieux qu'une règle, et c'est là qu'il peut se faire avoir.
 
@@ -126,6 +146,12 @@ L'interface remplace les noms de code du modèle par les vrais noms. Chaque agen
 La personne voit chaque ligne qui va changer, puis décide et dit pourquoi.
 
 <sub>Combattants fictifs, enquête réelle menée par Qwen3.5 9B.</sub>
+
+### Pourquoi des noms fictifs ?
+
+Parce qu'avec de vrais noms, le score serait faux. Un modèle sait déjà que Topuria a battu Volkanovski : il répondrait de mémoire, sans enquêter. Et le saboteur invente des défaites, qu'on ne colle pas à de vraies personnes dans des captures publiques.
+
+Les vraies données servent quand même : la base de RoundZero est importée avec des noms masqués, et c'est là que les 17 vraies contradictions ont été trouvées.
 
 ## La garde en direct
 
