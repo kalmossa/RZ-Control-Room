@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import time
 from typing import Any, Protocol
@@ -10,6 +11,8 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 
 from .config import ROOT, settings
+
+log = logging.getLogger("rzcr")
 
 
 class ToolCall(BaseModel):
@@ -60,6 +63,7 @@ class LiteLLMBrain:
         litellm.suppress_debug_info = True
         self.litellm = litellm
         self.pace = Pace(settings().llm_rpm)
+        self.unpriced = set[str]()
 
     async def __call__(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
         await self.pace.wait()
@@ -70,8 +74,11 @@ class LiteLLMBrain:
         usage = response.usage
         try:
             cost = self.litellm.completion_cost(completion_response=response, model=model)
-        except Exception:  # modèle local ou trop récent pour la grille de prix
+        except Exception:  # modèle local, ou trop récent pour la grille de prix
             cost = 0.0
+            if model not in self.unpriced:
+                self.unpriced.add(model)
+                log.warning("Prix inconnu pour %s : coût compté 0 $, et le budget par dossier ne protège plus.", model)
         return Reply(
             message=message.model_dump(exclude_none=True),
             tool_calls=[

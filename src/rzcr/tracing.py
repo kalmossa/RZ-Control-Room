@@ -1,5 +1,7 @@
 """Traces Langfuse (OpenTelemetry). Sans clé dans `.env`, tout est silencieux."""
 
+import logging
+import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
@@ -12,6 +14,11 @@ from .config import settings
 def _client() -> Any | None:
     s = settings()
     if not (s.langfuse_public_key and s.langfuse_secret_key):
+        return None
+    try:
+        urllib.request.urlopen(f"{s.langfuse_base_url}/api/public/health", timeout=3).close()  # noqa: S310
+    except OSError:
+        logging.getLogger("rzcr").warning("Langfuse ne répond pas (%s) : pas de traces.", s.langfuse_base_url)
         return None
     from langfuse import Langfuse
 
