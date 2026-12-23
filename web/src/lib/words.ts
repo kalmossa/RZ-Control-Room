@@ -51,6 +51,17 @@ export const FATES: Record<string, string> = {
 	ordinary: 'Combat ordinaire, laissé tranquille'
 };
 
+/** Les outils des agents, dits comme on les dirait. */
+export const TOOLS: Record<string, string> = {
+	read_bout: 'la carte',
+	read_sheet: 'une fiche',
+	outside_records: 'les bilans extérieurs',
+	meetings: 'leurs autres combats',
+	visitor_reports: 'le visiteur',
+	find_fighters: 'les homonymes',
+	past_decisions: 'les décisions passées'
+};
+
 export const SIGNALS: Record<string, string> = {
 	contradiction: 'Les sources se contredisent',
 	signalement: 'Signalé par un visiteur'

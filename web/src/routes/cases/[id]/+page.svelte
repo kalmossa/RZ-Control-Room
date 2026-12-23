@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Changes from '#lib/Changes.svelte';
 	import Corners from '#lib/Corners.svelte';
-	import { KINDS, RESOLVED, SIGNALS, day, dollars, moment, percent, resultText } from '#lib/words.ts';
+	import { KINDS, RESOLVED, SIGNALS, TOOLS, day, dollars, moment, percent, resultText } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -64,12 +64,17 @@
 						{:else if t.content.verdict}{t.content.verdict === 'upheld' ? 'la conclusion tient' : `réfuté, ${resultText(t.content.better_result ?? null, bout)}`}
 						{:else}{resultText(t.content.true_result ?? null, bout)}{/if}
 					</h3>
+					{#if t.calls.length}
+						<ol class="path" aria-label="Ce qui a été lu, dans l’ordre">
+							{#each t.calls as tool, i (i)}<li>{TOOLS[tool] ?? tool}</li>{/each}
+						</ol>
+					{/if}
 					<p>{t.content.summary ?? t.content.weakest_point ?? t.content.reason}</p>
 					{#if t.content.evidence?.length}
-						<ul>{#each t.content.evidence as e, i (i)}<li>{e.fact} <code>{e.tool}</code></li>{/each}</ul>
+						<ul>{#each t.content.evidence as e, i (i)}<li>{e.fact} <span class="soft small">({TOOLS[e.tool] ?? e.tool})</span></li>{/each}</ul>
 					{/if}
 					<p class="soft small">
-						{t.model}, {t.calls.length} lectures, {t.seconds.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s, {dollars(t.cost)}
+						{t.model}, {t.seconds.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s, {dollars(t.cost)}
 						{#if t.trace}<a href={t.trace} target="_blank" rel="noreferrer">Voir la trace</a>{/if}
 					</p>
 				</li>
@@ -149,6 +154,9 @@
 	blockquote + p { margin-top: 6px; }
 	.turns > li { padding: 16px 0; border-top: 1px solid var(--rule); }
 	.turns p { max-width: 72ch; }
+	.path { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; font-size: 14px; }
+	.path li { position: relative; padding: 2px 10px; background: var(--sunk); border-radius: 3px; }
+	.path li + li::before { content: '→'; position: absolute; left: -20px; color: var(--soft); }
 	.turns ul { margin: 8px 0; }
 	.turns ul li { padding-left: 16px; text-indent: -16px; }
 	.turns ul li::before { content: '– '; }
