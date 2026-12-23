@@ -60,7 +60,9 @@ def build(brain: Brain | None, tools: Client, saver: BaseCheckpointSaver | None 
     async def investigate(state: State) -> Update:
         assert brain is not None  # noqa: S101 - garanti par after_triage
         try:
-            claim, step = await agents.investigate(brain, tools, state["bout_id"], state["signals"])
+            claim, step = await agents.investigate(
+                brain, tools, state["bout_id"], state["signals"], state["mode"] != "bench"
+            )
         except Exception as error:
             return {"error": await _failed(state, "investigator", error)}
         await _turn(state, "investigator", "claim", claim.model_dump(), step, settings().investigator_model)
@@ -70,7 +72,7 @@ def build(brain: Brain | None, tools: Client, saver: BaseCheckpointSaver | None 
         assert brain is not None and state.get("claim")  # noqa: S101
         try:
             challenge, step = await agents.contradict(
-                brain, tools, state["bout_id"], Claim.model_validate(state.get("claim"))
+                brain, tools, state["bout_id"], Claim.model_validate(state.get("claim")), state["mode"] != "bench"
             )
         except Exception as error:
             return {"error": await _failed(state, "contradictor", error)}
@@ -91,6 +93,7 @@ def build(brain: Brain | None, tools: Client, saver: BaseCheckpointSaver | None 
                 state["bout_id"],
                 Claim.model_validate(state.get("claim")),
                 Challenge.model_validate(state.get("challenge")),
+                state["mode"] != "bench",
             )
         except Exception as error:
             return {"error": await _failed(state, "investigator", error)}

@@ -12,7 +12,7 @@ from uuid import UUID
 import psycopg
 from pydantic import BaseModel, Field, model_validator
 
-from . import dossier, sheets
+from . import dossier, memory, sheets
 from .db import Row, aconnect
 
 GENESIS = "0" * 64
@@ -72,7 +72,7 @@ async def decide(case_id: UUID | str, ruling: Ruling) -> dict[str, Any]:
         # Un verrou unique garde l'ordre de la chaîne d'empreintes.
         await conn.execute("select pg_advisory_xact_lock(hashtext('decisions'))")
         case = await (
-            await conn.execute("select bout_id, status, final from control.cases where id = %s", [case_id])
+            await conn.execute("select bout_id, status, final, dossier from control.cases where id = %s", [case_id])
         ).fetchone()
         if case is None:
             raise Refused("dossier inconnu")
@@ -83,7 +83,11 @@ async def decide(case_id: UUID | str, ruling: Ruling) -> dict[str, Any]:
         if ruling.verdict == "approve" and target not in dossier.OUTCOMES:
             raise Refused("rien à approuver : les agents n'ont pas conclu. Choisis un résultat ou refuse.")
 
-        await _record(conn, case_id, ruling)
+        decision_id = await _record(conn, case_id, ruling)
+        # Refuser, c'est dire que la carte avait raison.
+        answer = case["dossier"]["votes"]["card"] if ruling.verdict == "reject" else target
+        if answer:
+            await memory.learn(conn, decision_id, case, ruling.verdict, answer, ruling.reason)
         changes: list[dict[str, Any]] = []
         if ruling.verdict != "reject":
             changes = await preview(conn, case["bout_id"], target)
@@ -108,16 +112,19 @@ async def _write(conn: psycopg.AsyncConnection[Row], bout_id: int, target: str) 
             await sheets.write(conn, d.bout[f"fighter{side}_id"], bout_id, dossier.result_for(target, side))
 
 
-async def _record(conn: psycopg.AsyncConnection[Row], case_id: UUID | str, r: Ruling) -> None:
+async def _record(conn: psycopg.AsyncConnection[Row], case_id: UUID | str, r: Ruling) -> int:
     last = await (await conn.execute("select hash from control.decisions order by id desc limit 1")).fetchone()
     previous = last["hash"] if last else GENESIS
     now = datetime.now(UTC)
-    await conn.execute(
+    cursor = await conn.execute(
         """insert into control.decisions (case_id, verdict, result, reason, decided_by, created_at, prev_hash, hash)
-           values (%s, %s, %s, %s, %s, %s, %s, %s)""",
+           values (%s, %s, %s, %s, %s, %s, %s, %s) returning id""",
         [case_id, r.verdict, r.result, r.reason, r.decided_by, now, previous,
          fingerprint(previous, str(case_id), r.verdict, r.result, r.reason, r.decided_by, now)],
     )  # fmt: skip
+    row = await cursor.fetchone()
+    assert row is not None  # noqa: S101
+    return row["id"]
 
 
 def fingerprint(

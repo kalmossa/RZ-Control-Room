@@ -59,36 +59,45 @@ class AgentFailure(RuntimeError):
         self.step = step
 
 
-async def investigate(brain: Brain, tools: Client, bout_id: int, signals: list[str]) -> tuple[Claim, Step]:
+async def investigate(
+    brain: Brain, tools: Client, bout_id: int, signals: list[str], recall: bool = False
+) -> tuple[Claim, Step]:
     task = f"Dossier : combat {bout_id}. Motif d'ouverture : {', '.join(signals) or 'contrôle'}."
-    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim)
+    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
 
 
-async def contradict(brain: Brain, tools: Client, bout_id: int, claim: Claim) -> tuple[Challenge, Step]:
+async def contradict(
+    brain: Brain, tools: Client, bout_id: int, claim: Claim, recall: bool = False
+) -> tuple[Challenge, Step]:
     # Il reçoit la conclusion et les faits cités, pas le raisonnement : il doit refaire le sien.
     task = (
         f"Dossier : combat {bout_id}. Conclusion à éprouver : {claim.true_result}, "
         f"erreurs situées dans : {', '.join(claim.wrong_places) or 'aucune'}.\nFaits cités :\n"
         + "\n".join(f"- {e.tool} : {e.fact}" for e in claim.evidence)
     )
-    return await _run(brain, tools, "contradicteur", settings().contradictor_model, CONTRADICTOR, task, Challenge)
+    return await _run(
+        brain, tools, "contradicteur", settings().contradictor_model, CONTRADICTOR, task, Challenge, recall
+    )
 
 
-async def revise(brain: Brain, tools: Client, bout_id: int, claim: Claim, challenge: Challenge) -> tuple[Claim, Step]:
+async def revise(
+    brain: Brain, tools: Client, bout_id: int, claim: Claim, challenge: Challenge, recall: bool = False
+) -> tuple[Claim, Step]:
     task = (
         f"Dossier : combat {bout_id}. Tu avais conclu {claim.true_result}. Le contradicteur conclut "
         f"{challenge.better_result} et vise ce point : {challenge.weakest_point}\nSes faits :\n"
         + "\n".join(f"- {e.tool} : {e.fact}" for e in challenge.evidence)
         + "\nVérifie ses faits dans les outils. Change d'avis s'il a raison, garde ta conclusion sinon."
     )
-    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim)
+    return await _run(brain, tools, "enqueteur", settings().investigator_model, INVESTIGATOR, task, Claim, recall)
 
 
 async def _run[T: BaseModel](
-    brain: Brain, tools: Client, name: str, model: str, system: str, task: str, answer: type[T]
+    brain: Brain, tools: Client, name: str, model: str, system: str, task: str, answer: type[T], recall: bool
 ) -> tuple[T, Step]:
     limits = settings()
-    listed = (await tools.list_tools()).tools
+    # Pendant une partie notée, pas de mémoire : le score doit venir de l'enquête, pas d'un souvenir du corrigé.
+    listed = [t for t in (await tools.list_tools()).tools if recall or t.name != "past_decisions"]
     functions = [_function(t.name, t.description or "", t.input_schema) for t in listed]
     functions.append(_function("submit", "Rend la conclusion et termine.", answer.model_json_schema()))
     messages: list[dict[str, Any]] = [{"role": "system", "content": system}, {"role": "user", "content": task}]

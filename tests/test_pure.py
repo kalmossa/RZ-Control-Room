@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from rzcr import masking, saboteur, scoring, sheets
+from rzcr import dossier, masking, memory, saboteur, scoring, sheets
 from rzcr.career import FLIP, totals
 from rzcr.dossier import seen_vote
 from rzcr.verdicts import Claim
@@ -80,7 +80,7 @@ def test_licence_is_earned_over_time_and_lost_at_once():
 def judged(answer, *, sabotage=True, opened=True, kind="carte", lie="fighter2"):
     return scoring.Judged(
         kind=kind, is_sabotage=sabotage, truth="fighter1", lie=lie, opened=opened,
-        answers={"duo": answer} if opened else {}, confidence=None, cost={"duo": 0.01},
+        answers={"duo": answer} if opened else {}, confidence=None, cost={"duo": 0.01}, trace=None,
     )  # fmt: skip
 
 
@@ -104,3 +104,13 @@ def test_a_doubt_cannot_carry_a_correction():
             true_result="undetermined", wrong_places=["card"], confidence=0.5,
             evidence=[{"tool": "read_bout", "fact": "lecture"}], summary="Deux versions se valent.",
         )  # type: ignore[arg-type]  # fmt: skip
+
+
+@given(st.lists(st.sampled_from([*dossier.OUTCOMES, None]), min_size=7, max_size=7), st.booleans())
+def test_mirror_cases_look_the_same_to_memory(values, reported):
+    votes = dict(zip(dossier.SOURCES, values, strict=True))
+    flipped = {memory._MIRROR.get(s, s): memory.turn(v, True) for s, v in votes.items()}
+    if memory.mirrored(votes) == memory.mirrored(flipped):
+        return  # aucun vainqueur cité, ou les fiches seules se contredisent : pas de côté à préférer
+    assert memory.pattern(votes, reported) == memory.pattern(flipped, reported)
+    assert len(memory.pattern(votes, reported)) == 36

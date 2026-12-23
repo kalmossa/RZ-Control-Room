@@ -14,7 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import dossier
+from . import dossier, memory
 from .db import Row, aconnect
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -161,3 +161,14 @@ async def find_fighters(name: Annotated[str, Field(min_length=3, max_length=80)]
                where lower(name) = lower(%s) order by id limit 10""",
             name,
         )
+
+
+@server.tool(annotations=READ_ONLY)
+async def past_decisions(bout_id: BoutId) -> list[dict[str, Any]]:
+    """Ce que des personnes ont décidé sur d'autres combats où les sources se contredisaient de la même façon.
+
+    Un indice, pas une preuve : le combat n'est pas le même. `human_reason` dit pourquoi elles ont tranché ainsi.
+    """
+    async with aconnect("agent_ro") as conn:
+        d = await _dossier(conn, bout_id)
+        return await memory.recall(conn, bout_id, d.votes, bool(d.reports))
