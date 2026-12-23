@@ -1,12 +1,63 @@
 <script lang="ts">
+	import '@fontsource/barlow/400.css';
+	import '@fontsource/barlow/500.css';
+	import '@fontsource/barlow-condensed/600.css';
+	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
+
+	const busy = $derived(data.activity.ok && data.activity.data.busy);
+	const last = $derived(data.activity.ok ? data.activity.data.log.at(-1) : undefined);
+	const at = (path: string) => (page.url.pathname.startsWith(path) ? 'page' : undefined);
+
+	$effect(() => {
+		if (!busy) return;
+		const timer = setInterval(invalidateAll, 1500);
+		return () => clearInterval(timer);
+	});
 </script>
 
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
+<svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-{@render children()}
+<header>
+	<a class="logo" href="/cases"><b>RZ</b> Control Room</a>
+	<nav aria-label="Pages">
+		<a href="/cases" aria-current={at('/cases')}>Dossiers <span class="num">{data.waiting}</span></a>
+		<a href="/scores" aria-current={at('/scores')}>Scores</a>
+		<a href="/journal" aria-current={at('/journal')}>Journal</a>
+	</nav>
+	<div class="work">
+		{#if !data.activity.ok}
+			<span class="error">{data.activity.message}</span>
+		{:else}
+			<span class="soft" role="status">{busy ? (last ?? 'Au travail…') : ''}</span>
+			<form method="POST" action="/cases?/work">
+				<button class="button" name="kind" value="watch" disabled={busy}>Surveiller la base</button>
+				<button class="button" name="kind" value="bench" disabled={busy}>Lancer une partie</button>
+			</form>
+		{/if}
+	</div>
+</header>
+{#if data.activity.ok && !data.activity.data.has_model}
+	<p class="notice">Aucun modèle n’est réglé dans <code>.env</code> : les règles travaillent seules, sans agent.</p>
+{/if}
+<main>{@render children()}</main>
+
+<style>
+	header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 12px max(16px, 3vw); border-bottom: 1px solid var(--rule); }
+	.logo { font: 600 24px/1 var(--head); text-decoration: none; white-space: nowrap; }
+	.logo b { color: #17181a; background: var(--brand); padding: 1px 6px; border-radius: 2px; }
+	nav { display: flex; gap: 20px; }
+	nav a { padding: 10px 0; text-decoration: none; border-bottom: 3px solid transparent; }
+	nav a:hover { border-color: var(--rule); }
+	nav a[aria-current] { border-color: var(--ink); font-weight: 500; }
+	nav span { color: var(--soft); }
+	.work { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+	.work form { display: flex; flex-wrap: wrap; gap: 8px; }
+	.notice { padding: 8px max(16px, 3vw); background: var(--sunk); color: var(--soft); }
+	main { padding: 28px max(16px, 3vw) 64px; }
+</style>

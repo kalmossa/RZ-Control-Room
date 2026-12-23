@@ -16,7 +16,6 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
-		"@sveltejs/adapter-auto": "^8.0.1",
 		"@sveltejs/adapter-node": "^6.0.8",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
@@ -27,6 +26,8 @@
 		"vite": "^8.3.8"
 	},
 	"dependencies": {
+		"@fontsource/barlow": "^5.3.1",
+		"@fontsource/barlow-condensed": "^5.3.1",
 		"@prisma/adapter-pg": "^7.10.1",
 		"@prisma/client": "^7.10.1"
 	},
