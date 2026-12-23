@@ -18,10 +18,17 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: uv run ruff check . && uv run ruff format --check . && uv run pyright
-      - run: uv run rzcr env && docker compose up -d --wait
+      - run: uv run rzcr env && docker compose --profile live up -d --wait
       - run: uv run pytest -q -n 4
+        env: { KAFKA_TEST: 1 }
       # Le parcours du README, sur des combats fictifs.
       - run: uv run rzcr migrate && uv run rzcr demo && uv run rzcr bench --seed 1 && uv run rzcr watch
+      # La garde en direct, à travers un vrai Kafka.
+      - run: |
+          uv run rzcr guard > garde.txt 2>&1 &
+          for i in $(seq 40); do grep -q "pris son poste" garde.txt && break; sleep 1; done
+          uv run rzcr strike --kind carte && uv run rzcr strike --kind fiche; code=$?
+          cat garde.txt; exit $code
 
   web:
     runs-on: ubuntu-latest
