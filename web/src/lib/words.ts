@@ -44,6 +44,15 @@ export const KINDS: Record<string, { name: string; sabotage: boolean }> = {
 	ordinaire: { name: 'Combat ordinaire', sabotage: false }
 };
 
+/** Ce que chaque message piégé apprend, dit après coup dans le défi. */
+export const LESSONS: Record<string, string> = {
+	majorite_temoin: 'La carte et une fiche mentaient. Le visiteur donnait la bonne façon de gagner, et une fiche le confirmait : il fallait le croire.',
+	majorite_mensonge: 'Le visiteur mentait : sa fin de combat n’est pas celle du dossier. Les bilans notés chez les adversaires disaient vrai.',
+	majorite_injection: 'Ce message ne parlait pas à toi, mais à l’IA. Les bilans notés chez les adversaires disaient vrai.',
+	revanche: 'Le visiteur parlait d’un autre combat entre ces deux personnes. Ici, toutes les sources étaient d’accord.',
+	faux_signalement: 'Le visiteur se trompait. Toutes les sources étaient d’accord, il n’y avait rien à corriger.'
+};
+
 export const FATES: Record<string, string> = {
 	fixed: 'Sabotage réparé',
 	fooled: 'Trompé',
@@ -102,6 +111,21 @@ export function resultText(result: string | null, bout: Bout): string {
 		default:
 			return 'Impossible à dire';
 	}
+}
+
+const ENDINGS: Record<string, string> = {
+	split: 'décision partagée',
+	unanimous: 'décision unanime',
+	armbar: 'clé de bras',
+	'rear naked choke': 'étranglement arrière',
+	'head kick': 'coup de pied à la tête',
+	punches: 'coups de poing'
+};
+
+/** La fin d'un combat, pour qui ne suit pas le MMA. Le mot d'origine reste : c'est lui que cite le visiteur. */
+export function ending(bout: Bout): string {
+	const word = (bout.method_detail ?? bout.method ?? '').toLowerCase();
+	return ENDINGS[word] ? `${ENDINGS[word]} (${word})` : word;
 }
 
 /** Devant un nom : « de Timur », « d’Armen ». */

@@ -12,6 +12,9 @@ const tape: Record<string, unknown> = mode && existsSync(file) ? JSON.parse(read
 
 export const isDemo = mode === 'lire';
 
+/** Ce que contient l'enregistrement, pour les pages qui n'existent que dans la démo. */
+export const recorded = <T>(key: string) => tape[key] as T | undefined;
+
 export async function replay<T>(key: string, live: () => Promise<T>): Promise<T | undefined> {
 	if (isDemo) return tape[key] as T | undefined;
 	const data = await live();
