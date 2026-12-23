@@ -138,6 +138,26 @@ async def test_an_agent_that_spends_too_much_is_stopped():
             await agents.investigate(Scripted(cost=1), tools, 1, [])
 
 
+async def test_a_testimony_is_checked_against_every_meeting():
+    with connect() as conn:
+        bout = rows(
+            conn,
+            """select b.id, h.method_text from arena.bouts b join arena.history h on h.bout_id = b.id
+               where h.method_text = 'Submission (Armbar) Round 2' and not exists (select 1 from arena.bouts o
+                 where o.id <> b.id and least(o.fighter1_id, o.fighter2_id) = least(b.fighter1_id, b.fighter2_id)
+                   and greatest(o.fighter1_id, o.fighter2_id) = greatest(b.fighter1_id, b.fighter2_id)) limit 1""",
+        )[0]["id"]
+
+    async def reading(**said):
+        async with Client(server) as tools:
+            return (await tools.call_tool("compare_testimony", {"bout_id": bout, **said})).structured_content["reading"]
+
+    assert "exacts pour CE" in await reading(method="submission", finish="Armbar", round=2)
+    assert "exacts pour CE" in await reading(method="submission")
+    assert "peu crédible" in await reading(method="submission", finish="armbar", round=1)
+    assert "peu crédible" in await reading(method="KO/TKO", finish="punches")
+
+
 class Broken(Scripted):
     async def __call__(self, model, messages, tools):
         raise ConnectionError("fournisseur injoignable")

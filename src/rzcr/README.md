@@ -88,6 +88,7 @@ Les agents ne voient la base qu'à travers un serveur MCP ([`mcp_server.py`](mcp
 | `outside_records` | Son bilan tel que ses adversaires l'ont noté, avant et après |
 | `meetings` | Tous les combats entre ces deux personnes |
 | `visitor_reports` | Les messages des visiteurs, étiquetés `untrusted_text` |
+| `compare_testimony` | Les détails donnés par un témoin, comparés à chaque combat entre ces deux personnes |
 | `find_fighters` | Les homonymes |
 | `past_decisions` | Ce qu'une personne a décidé sur un dossier semblable, retiré pendant une partie notée |
 
@@ -101,7 +102,7 @@ Une consigne se contourne, une règle dans le code non.
 
 | Règle | Où |
 |---|---|
-| 8 étapes par passage, puis obligation de conclure | `agents.py` |
+| 8 étapes par passage, puis deux essais pour conclure | `agents.py` |
 | 0,10 $ par passage d'agent au maximum | `agents.py` |
 | 2 000 tokens par réponse au maximum | `llm.py` |
 | Une preuve doit venir d'un outil réellement appelé | `agents.py` |

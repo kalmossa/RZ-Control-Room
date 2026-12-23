@@ -58,6 +58,7 @@ export const TOOLS: Record<string, string> = {
 	outside_records: 'les bilans extérieurs',
 	meetings: 'leurs autres combats',
 	visitor_reports: 'le visiteur',
+	compare_testimony: 'les détails du témoin',
 	find_fighters: 'les homonymes',
 	past_decisions: 'les décisions passées'
 };
