@@ -4,6 +4,9 @@
     uv run python web/demo/demo.py exporter      # écrit le site dans web/demo/site, prêt pour GitHub Pages
     uv run python web/demo/demo.py publier       # exporte, puis envoie le site sur la branche gh-pages
 
+Le site est construit deux fois : en français à la racine, en anglais sous /en. Les agents ont répondu en français.
+Leurs textes sont traduits dans web/demo/anglais.json, et l'export s'arrête s'il en manque un.
+
 L'enregistrement demande la base et une interface construite. L'export n'a besoin que du fichier : ni base, ni modèle.
 """
 
@@ -18,12 +21,14 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import httpx
 
 WEB = Path(__file__).resolve().parents[1]
 TAPE = WEB / "demo" / "partie.json"
 SITE = WEB / "demo" / "site"
+ENGLISH = WEB / "demo" / "anglais.json"
 BASE = "/RZ-Control-Room"
 PORT = 5182
 # L'interface refuse de démarrer sans ses secrets. La démo n'a ni base ni API : ces valeurs ne servent à rien d'autre.
@@ -31,7 +36,7 @@ NO_SECRET = {"WEB_RO_PASSWORD": "demo", "API_KEY": "demo"}
 
 
 @contextmanager
-def serve(command: list[str], url: str, **env: str) -> Iterator[None]:
+def serve(command: list[str], url: str, env: dict[str, str]) -> Iterator[None]:
     program = subprocess.Popen(command, cwd=WEB, env={**os.environ, **env}, stdout=subprocess.DEVNULL)  # noqa: S603
     try:
         for _ in range(80):
@@ -49,12 +54,18 @@ def serve(command: list[str], url: str, **env: str) -> Iterator[None]:
 
 def web(replay: str, **env: str):
     address = f"http://127.0.0.1:{PORT}"
-    settings = {"HOST": "127.0.0.1", "PORT": str(PORT), "ORIGIN": address, "REPLAY": replay, "REPLAY_FILE": str(TAPE)}
-    return serve(["node", "build"], address, **settings, **env)
+    settings: dict[str, str] = {
+        "HOST": "127.0.0.1",
+        "PORT": str(PORT),
+        "ORIGIN": address,
+        "REPLAY": replay,
+        "REPLAY_FILE": str(TAPE),
+    }
+    return serve(["node", "build"], address, {**settings, **env})
 
 
-def build(base: str = "") -> None:
-    env = {**NO_SECRET, **os.environ, "BASE_PATH": base}
+def build(base: str = "", lang: str = "fr") -> None:
+    env = {**NO_SECRET, **os.environ, "BASE_PATH": base, "DEMO_LANG": lang}
     subprocess.run("npm run build", cwd=WEB, env=env, shell=True, check=True)  # noqa: S602, S607
 
 
@@ -66,7 +77,7 @@ def record() -> None:
     TAPE.unlink(missing_ok=True)
     api = [sys.executable, "-m", "rzcr", "api", "--port", "4202"]
     with (
-        serve(api, "http://127.0.0.1:4202/health"),
+        serve(api, "http://127.0.0.1:4202/health", {}),
         web("ecrire", API_URL="http://127.0.0.1:4202", DB_NAME=settings().db_name, LANGFUSE_PUBLIC_KEY=""),
         httpx.Client(base_url=f"http://127.0.0.1:{PORT}", timeout=60) as client,
     ):
@@ -98,27 +109,61 @@ def record() -> None:
     print(f"{len(cases)} dossiers gardés, {TAPE.stat().st_size // 1024} Ko.")
 
 
+def translate() -> str:
+    """La partie en anglais. Les messages des visiteurs déjà écrits dans une autre langue restent tels quels."""
+    known = json.loads(ENGLISH.read_text(encoding="utf-8"))
+    missing = set[str]()
+
+    def walk(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        if isinstance(value, str) and value not in known and re.search(r"\b(le|la|les|une|est|dans|que)\b", value):
+            missing.add(value)
+        return known.get(value, value) if isinstance(value, str) else value
+
+    tape = walk(json.loads(TAPE.read_text(encoding="utf-8")))
+    if missing := {m for m in missing if not m.startswith("El resultado")}:
+        raise SystemExit(f"{len(missing)} textes sans traduction dans {ENGLISH.name}, dont : {sorted(missing)[0]}")
+    return json.dumps(tape, ensure_ascii=False)
+
+
 def export() -> None:
-    build(BASE)
     shutil.rmtree(SITE, ignore_errors=True)
-    shutil.copytree(WEB / "build" / "client" / BASE.strip("/"), SITE, ignore=shutil.ignore_patterns("*.br", "*.gz"))
+    pages = write_site(BASE, SITE, "fr", TAPE)
+    with tempfile.TemporaryDirectory() as folder:
+        tape = Path(folder) / "partie.json"
+        tape.write_text(translate(), encoding="utf-8")
+        pages += write_site(f"{BASE}/en", SITE / "en", "en", tape)
+    check_links()
+    print(f"{pages} pages dans {SITE}")
+
+
+def write_site(base: str, site: Path, lang: str, tape: Path) -> int:
+    build(base, lang)
+    shutil.copytree(WEB / "build" / "client" / base.strip("/"), site, ignore=shutil.ignore_patterns("*.br", "*.gz"))
     cases = [c["id"] for c in json.loads(TAPE.read_text(encoding="utf-8"))["dossiers"]["cases"]]
-    pages = ["/", "/defi", "/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
+    pages = ["/", "/defi", "/piege", "/cases", "/scores", "/journal", *(f"/cases/{i}" for i in cases)]
     with (
-        web("lire", **NO_SECRET),
-        httpx.Client(base_url=f"http://127.0.0.1:{PORT}{BASE}", timeout=60) as client,
+        web("lire", **NO_SECRET, REPLAY_FILE=str(tape)),
+        httpx.Client(base_url=f"http://127.0.0.1:{PORT}{base}", timeout=60) as client,
     ):
         for page in pages:
             html = client.get(page).raise_for_status().text
             data = client.get(f"{page.rstrip('/')}/__data.json").raise_for_status().content
-            folder = SITE / page.strip("/")
+            folder = site / page.strip("/")
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "__data.json").write_bytes(data)
             # /cases et /cases/ mènent au même endroit, que l'hébergeur ajoute la barre ou non.
             (folder / "index.html").write_text(html, encoding="utf-8")
-            if folder != SITE:
+            if folder != site:
                 folder.with_suffix(".html").write_text(html, encoding="utf-8")
-        (SITE / "404.html").write_text(client.get("/introuvable").text, encoding="utf-8")
+        (site / "404.html").write_text(client.get("/introuvable").text, encoding="utf-8")
+    return len(pages)
+
+
+def check_links() -> None:
     broken = {
         link
         for page in SITE.rglob("*.html")
@@ -127,7 +172,6 @@ def export() -> None:
     }
     if broken:
         raise SystemExit(f"liens cassés : {sorted(broken)[:5]}")
-    print(f"{len(pages)} pages dans {SITE}")
 
 
 def publish() -> None:

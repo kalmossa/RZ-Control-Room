@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { english, t } from './langue';
 	import { resultText, type Bout } from './words';
 
 	interface Change {
@@ -11,13 +12,14 @@
 	let { changes, bout }: { changes: Change[]; bout: Bout } = $props();
 
 	const FIELDS: Record<string, string> = {
-		winner: 'Vainqueur sur la carte', result: 'Résultat du combat', wins: 'Victoires', losses: 'Défaites', draws: 'Nuls',
-		no_contests: 'Sans décision', last_5: '5 derniers combats', streak: 'Série en cours'
+		winner: t('Vainqueur sur la carte', 'Winner on the card'), result: t('Résultat du combat', 'Result of the bout'), wins: t('Victoires', 'Wins'),
+		losses: t('Défaites', 'Losses'), draws: t('Nuls', 'Draws'), no_contests: t('Sans décision', 'No contests'), last_5: t('5 derniers combats', 'Last 5 bouts'),
+		streak: t('Série en cours', 'Current streak')
 	};
-	const LETTERS: Record<string, string> = { W: 'V', L: 'D', D: 'N', NC: 'SD' };
+	const LETTERS: Record<string, string> = english ? { W: 'W', L: 'L', D: 'D', NC: 'NC' } : { W: 'V', L: 'D', D: 'N', NC: 'SD' };
 
 	function show(change: Change, value: string | number | null) {
-		if (value === null || value === '') return 'vide';
+		if (value === null || value === '') return t('vide', 'empty');
 		if (change.field === 'winner') return resultText(String(value), bout);
 		if (['result', 'last_5', 'streak'].includes(change.field))
 			return String(value).replace(/NC|W|L|D/g, (x) => LETTERS[x]).replaceAll(',', ' ');
@@ -28,7 +30,7 @@
 {#if changes.length}
 	<div class="wide">
 		<table>
-			<thead><tr><th>Où</th><th>Quoi</th><th>Avant</th><th>Après</th></tr></thead>
+			<thead><tr><th>{t('Où', 'Where')}</th><th>{t('Quoi', 'What')}</th><th>{t('Avant', 'Before')}</th><th>{t('Après', 'After')}</th></tr></thead>
 			<tbody>
 				{#each changes as c (c.place + c.field)}
 					<tr>
@@ -42,7 +44,7 @@
 		</table>
 	</div>
 {:else}
-	<p class="soft">Rien ne change : la base dit déjà ce résultat partout.</p>
+	<p class="soft">{t('Rien ne change : la base dit déjà ce résultat partout.', 'Nothing changes: the database already says this everywhere.')}</p>
 {/if}
 
 <style>

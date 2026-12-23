@@ -1,6 +1,7 @@
 <!-- La partie vue du ciel : un carré par combat, au bon endroit, avec son sort. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { t } from './langue';
 	import { CONTENDERS, FATES, KINDS } from './words';
 
 	interface Cell {
@@ -19,12 +20,12 @@
 </script>
 
 <fieldset>
-	<legend>Vu par</legend>
+	<legend>{t('Vu par', 'Seen by')}</legend>
 	{#each played as c (c.key)}
 		<label><input type="radio" name="who" value={c.key} bind:group={who} /> {c.name}</label>
 	{/each}
 </fieldset>
-<ul class="map" aria-label="Les combats de la partie">
+<ul class="map" aria-label={t('Les combats de la partie', 'The bouts of the game')}>
 	{#each cells as cell, i (i)}
 		{const label = $derived(`${KINDS[cell.kind]?.name ?? cell.kind} : ${FATES[fateOf(cell)]}`)}
 		<li class={fateOf(cell)} title={label}>

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Changes from '#lib/Changes.svelte';
 	import Corners from '#lib/Corners.svelte';
+	import { locale, t } from '#lib/langue.ts';
 	import { KINDS, RESOLVED, SIGNALS, TOOLS, day, dollars, moment, percent, plain, resultText } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -22,30 +23,34 @@
 	const offline = $derived(Object.values(data.effects).every((x) => !x));
 
 	const choices = $derived([
-		{ value: 'fighter1', name: `${bout.fighter1_name} a gagné` },
-		{ value: 'fighter2', name: `${bout.fighter2_name} a gagné` },
-		{ value: 'draw', name: 'Match nul' },
-		{ value: 'no_contest', name: 'Combat annulé' }
+		{ value: 'fighter1', name: resultText('fighter1', bout) },
+		{ value: 'fighter2', name: resultText('fighter2', bout) },
+		{ value: 'draw', name: resultText('draw', bout) },
+		{ value: 'no_contest', name: resultText('no_contest', bout) }
 	]);
 	const kept = $derived(
 		data.decision?.verdict === 'override' ? data.decision.result : data.decision?.verdict === 'approve' ? data.final : null
 	);
-	const first = $derived(data.turns.find((t) => t.kind === 'claim')?.content.true_result);
-	const AGENTS: Record<string, string> = { reader: 'Lecteur du message', investigator: 'Enquêteur', contradictor: 'Contradicteur' };
+	const first = $derived(data.turns.find((x) => x.kind === 'claim')?.content.true_result);
+	const AGENTS: Record<string, string> = {
+		reader: t('Lecteur du message', 'Message reader'),
+		investigator: t('Enquêteur', 'Investigator'),
+		contradictor: t('Contradicteur', 'Challenger')
+	};
 </script>
 
-<svelte:head><title>{bout.fighter1_name} contre {bout.fighter2_name} – RZ Control Room</title></svelte:head>
+<svelte:head><title>{bout.fighter1_name} {t('contre', 'vs')} {bout.fighter2_name} – RZ Control Room</title></svelte:head>
 
-<a class="back" href={resolve('/cases')}>Tous les dossiers</a>
+<a class="back" href={resolve('/cases')}>{t('Tous les dossiers', 'All cases')}</a>
 <p class="soft">
-	Combat <span class="num">{bout.id}</span>, {bout.event_name}, {day(bout.date)}{bout.method_detail || bout.method
+	{t('Combat', 'Bout')} <span class="num">{bout.id}</span>, {bout.event_name}, {day(bout.date)}{bout.method_detail || bout.method
 		? `, ${(bout.method_detail ?? bout.method ?? '').toLowerCase()}` : ''}{bout.round ? `, round ${bout.round}` : ''}.
 	{data.signals.map((s) => SIGNALS[s] ?? s).join('. ')}.
 </p>
-<h1>{proposed ? resultText(data.final, bout) : 'Impossible de trancher sans toi'}</h1>
+<h1>{proposed ? resultText(data.final, bout) : t('Impossible de trancher sans toi', 'Cannot be settled without you')}</h1>
 <p class="lead">{plain(data.summary ?? '', bout)}</p>
 <p class="soft">
-	{RESOLVED[data.resolvedBy ?? ''] ?? ''}{data.confidence !== null ? `, confiance ${percent(data.confidence)}` : ''}{data.cost
+	{RESOLVED[data.resolvedBy ?? ''] ?? ''}{data.confidence !== null ? `, ${t('confiance', 'confidence')} ${percent(data.confidence)}` : ''}{data.cost
 		? `, ${dollars(data.cost)}` : ''}.
 </p>
 
@@ -53,37 +58,37 @@
 
 {#if data.dossier.reports.length}
 	<div class="block">
-		<h2>Ce que dit le visiteur</h2>
+		<h2>{t('Ce que dit le visiteur', 'What the visitor says')}</h2>
 		{#each data.dossier.reports as text, i (i)}<blockquote>{text}</blockquote>{/each}
-		<p class="soft">Texte libre, non vérifié.</p>
+		<p class="soft">{t('Texte libre, non vérifié.', 'Free text, not verified.')}</p>
 	</div>
 {/if}
 
 {#if data.turns.length}
 	<div class="block">
-		<h2>L’enquête</h2>
+		<h2>{t('L’enquête', 'The investigation')}</h2>
 		<ol class="turns">
-			{#each data.turns as t (t.id)}
+			{#each data.turns as x (x.id)}
 				<li>
 					<h3>
-						{AGENTS[t.agent] ?? t.agent}{t.kind === 'revision' ? ', deuxième avis' : ''} :
-						{#if t.kind === 'failure'}en panne
-						{:else if t.kind === 'testimony'}{t.content.heard ? 'témoin crédible' : 'témoin écarté'}
-						{:else if t.content.verdict}{t.content.verdict === 'upheld' ? 'la conclusion tient' : t.content.better_result === first ? 'même résultat, raisons contestées' : `réfuté, ${resultText(t.content.better_result ?? null, bout)}`}
-						{:else}{resultText(t.content.true_result ?? null, bout)}{/if}
+						{AGENTS[x.agent] ?? x.agent}{x.kind === 'revision' ? t(', deuxième avis', ', second opinion') : ''}{t(' :', ':')}
+						{#if x.kind === 'failure'}{t('en panne', 'broke down')}
+						{:else if x.kind === 'testimony'}{x.content.heard ? t('témoin crédible', 'credible witness') : t('témoin écarté', 'witness dismissed')}
+						{:else if x.content.verdict}{x.content.verdict === 'upheld' ? t('la conclusion tient', 'the conclusion holds') : x.content.better_result === first ? t('même résultat, raisons contestées', 'same result, reasons disputed') : `${t('réfuté', 'refuted')}, ${resultText(x.content.better_result ?? null, bout)}`}
+						{:else}{resultText(x.content.true_result ?? null, bout)}{/if}
 					</h3>
-					{#if t.calls.length}
-						<ol class="path" aria-label="Ce qui a été lu, dans l’ordre">
-							{#each t.calls as tool, i (i)}<li>{TOOLS[tool] ?? tool}</li>{/each}
+					{#if x.calls.length}
+						<ol class="path" aria-label={t('Ce qui a été lu, dans l’ordre', 'What was read, in order')}>
+							{#each x.calls as tool, i (i)}<li>{TOOLS[tool] ?? tool}</li>{/each}
 						</ol>
 					{/if}
-					<p>{plain(t.content.summary ?? t.content.weakest_point ?? t.content.reason ?? '', bout)}</p>
-					{#if t.content.evidence?.length}
-						<ul>{#each t.content.evidence as e, i (i)}<li>{plain(e.fact, bout)} <span class="soft small">({TOOLS[e.tool] ?? e.tool})</span></li>{/each}</ul>
+					<p>{plain(x.content.summary ?? x.content.weakest_point ?? x.content.reason ?? '', bout)}</p>
+					{#if x.content.evidence?.length}
+						<ul>{#each x.content.evidence as e, i (i)}<li>{plain(e.fact, bout)} <span class="soft small">({TOOLS[e.tool] ?? e.tool})</span></li>{/each}</ul>
 					{/if}
 					<p class="soft small">
-						{t.model}, {t.seconds.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s, {dollars(t.cost)}
-						{#if t.trace}<a href={t.trace} target="_blank" rel="noreferrer">Voir la trace</a>{/if}
+						{x.model}, {x.seconds.toLocaleString(locale, { maximumFractionDigits: 1 })} s, {dollars(x.cost)}
+						{#if x.trace}<a href={x.trace} target="_blank" rel="noreferrer">{t('Voir la trace', 'See the trace')}</a>{/if}
 					</p>
 				</li>
 			{/each}
@@ -94,22 +99,22 @@
 {#if waiting}
 	{#if data.demo}
 		<div class="block decide">
-			<h2>Et toi, tu dis quoi ?</h2>
+			<h2>{t('Et toi, tu dis quoi ?', 'What do you say?')}</h2>
 			{#if judged === null}
 				<div class="buttons">
 					{#each choices as c (c.value)}<button class="button" onclick={() => (judged = c.value)}>{c.name}</button>{/each}
 				</div>
 			{:else if data.reveal}
 				<p class="verdict" role="status">
-					{judged === data.reveal.truth ? 'Bien vu.' : 'Raté.'} Vrai résultat : {resultText(data.reveal.truth, bout)}.
-					{KINDS[data.reveal.kind]?.sabotage ? 'C’était un sabotage' : 'C’était un piège sain, la base avait raison'}
+					{judged === data.reveal.truth ? t('Bien vu.', 'Well spotted.') : t('Raté.', 'Missed.')} {t('Vrai résultat :', 'True result:')} {resultText(data.reveal.truth, bout)}.
+					{KINDS[data.reveal.kind]?.sabotage ? t('C’était un sabotage', 'It was a sabotage') : t('C’était un piège sain, la base avait raison', 'It was a healthy trap, the database was right')}
 					({KINDS[data.reveal.kind]?.name.toLowerCase()}).
 				</p>
 				<p>
-					{proposed === data.reveal.truth ? 'Les agents avaient trouvé.' : proposed ? 'Les agents se sont trompés.' : 'Les agents ne savaient pas.'}
+					{proposed === data.reveal.truth ? t('Les agents avaient trouvé.', 'The agents got it right.') : proposed ? t('Les agents se sont trompés.', 'The agents got it wrong.') : t('Les agents ne savaient pas.', 'The agents could not tell.')}
 				</p>
 				{#if data.effects[data.reveal.truth]?.length}
-					<h3>Ce que la correction change dans la base</h3>
+					<h3>{t('Ce que la correction change dans la base', 'What the fix changes in the database')}</h3>
 					<Changes changes={data.effects[data.reveal.truth] ?? []} {bout} />
 				{/if}
 			{/if}
@@ -154,23 +159,23 @@
 	{/if}
 {:else}
 	<div class="block">
-		<h2>{data.decision ? 'Décision' : 'Pas de décision à prendre'}</h2>
+		<h2>{data.decision ? t('Décision', 'Decision') : t('Pas de décision à prendre', 'No decision to make')}</h2>
 		{#if data.decision}
 			<p>
-				{data.decision.decidedBy}, {moment(data.decision.createdAt)} :
-				{data.decision.verdict === 'reject' ? 'laissé tel quel' : `corrigé, ${resultText(kept, bout)}`}.
-				« {data.decision.reason} »
+				{data.decision.decidedBy}, {moment(data.decision.createdAt)}{t(' :', ':')}
+				{data.decision.verdict === 'reject' ? t('laissé tel quel', 'left as is') : `${t('corrigé', 'fixed')}, ${resultText(kept, bout)}`}.
+				{t('« ', '“')}{data.decision.reason}{t(' »', '”')}
 			</p>
 			{#if data.changes.length}<div class="after"><Changes changes={data.changes} {bout} /></div>{/if}
 		{:else if data.status === 'closed'}
-			<p>La base a raison, le dossier s’est refermé seul.</p>
+			<p>{t('La base a raison, le dossier s’est refermé seul.', 'The database is right, the case closed by itself.')}</p>
 		{:else if data.status === 'expired'}
 			<p>La copie de travail a été remise à zéro avant qu’une décision soit prise.</p>
 		{/if}
 		{#if data.reveal}
 			<p class="reveal">
-				Corrigé du saboteur : {KINDS[data.reveal.kind]?.sabotage ? 'c’était un sabotage' : 'c’était un piège sain'}
-				({KINDS[data.reveal.kind]?.name}). Vrai résultat : {resultText(data.reveal.truth, bout)}.
+				{t('Corrigé du saboteur :', 'The saboteur’s answer:')} {KINDS[data.reveal.kind]?.sabotage ? t('c’était un sabotage', 'it was a sabotage') : t('c’était un piège sain', 'it was a healthy trap')}
+				({KINDS[data.reveal.kind]?.name}). {t('Vrai résultat :', 'True result:')} {resultText(data.reveal.truth, bout)}.
 			</p>
 		{/if}
 	</div>

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { locale, t } from '#lib/langue.ts';
 	import { page } from '$app/state';
 	import { STATUS, resultText } from '#lib/words.ts';
 	import type { LayoutProps } from './$types';
 
 	const RUNS: Record<string, string> = {
-		bench: 'Partie contre le saboteur',
+		bench: t('Partie contre le saboteur', 'Game against the saboteur'),
 		watch: 'Surveillance de la base',
 		guard: 'Garde en direct',
 		exam: 'Examen'
@@ -21,11 +22,11 @@
 </script>
 
 <div class="desk" data-open={page.params.id}>
-	<aside aria-label="Dossiers">
+	<aside aria-label={t('Dossiers', 'Cases')}>
 		{#if data.run}
 			<p class="soft">
 				{RUNS[data.run.kind] ?? data.run.kind},
-				<span class="num">{data.run.scanned.toLocaleString('fr-FR')}</span> {data.run.kind === 'guard' ? 'changements vérifiés' : 'combats relus'}
+				<span class="num">{data.run.scanned.toLocaleString(locale)}</span> {data.run.kind === 'guard' ? 'changements vérifiés' : t('combats relus', 'bouts read')}
 			</p>
 		{/if}
 		{#each groups as group (group.status)}
@@ -39,7 +40,7 @@
 								<span class="blue">{c.bout.fighter2_name}</span>
 							</span>
 							<span class="soft">
-								{c.disputed ? 'Agents en désaccord' : c.final ? resultText(c.final, c.bout) : 'Enquête en cours'}
+								{c.disputed ? t('Agents en désaccord', 'Agents disagree') : c.final ? resultText(c.final, c.bout) : t('Enquête en cours', 'Under investigation')}
 							</span>
 						</a>
 					</li>

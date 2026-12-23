@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	define: { __LANG__: JSON.stringify(process.env.DEMO_LANG === 'en' ? 'en' : 'fr') },
 	server: { host: '127.0.0.1', port: 5180, strictPort: true },
 	plugins: [
 		sveltekit({

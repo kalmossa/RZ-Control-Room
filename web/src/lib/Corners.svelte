@@ -1,18 +1,22 @@
 <!-- Chaque source se range dans le coin du combattant qu'elle donne gagnant. -->
 <script lang="ts">
+	import { english, t } from './langue';
 	import { of } from './words';
 	import type { Bout, Votes } from './words';
 
 	let { bout, votes }: { bout: Bout; votes: Votes } = $props();
 
 	const first = (name: string) => name.split(' ')[0];
+	const page = (name: string) => (english ? `${name}’s page` : `Fiche ${of(name)}`);
+	const record = (name: string) => (english ? `${first(name)}’s record` : `bilan ${of(first(name))}`);
+	const parts = [t('ligne', 'line'), t('bilan', 'record')];
 	const rows = $derived([
-		{ name: 'Carte de l’event', votes: [votes.card] },
-		{ name: `Fiche ${of(bout.fighter1_name)}`, votes: [votes.line1, votes.totals1], parts: ['ligne', 'bilan'] },
-		{ name: `Fiche ${of(bout.fighter2_name)}`, votes: [votes.line2, votes.totals2], parts: ['ligne', 'bilan'] },
-		{ name: 'Bilans notés chez les adversaires', votes: [votes.seen1, votes.seen2], parts: [`bilan ${of(first(bout.fighter1_name))}`, `bilan ${of(first(bout.fighter2_name))}`] }
+		{ name: t('Carte de l’event', 'Event card'), votes: [votes.card] },
+		{ name: page(bout.fighter1_name), votes: [votes.line1, votes.totals1], parts },
+		{ name: page(bout.fighter2_name), votes: [votes.line2, votes.totals2], parts },
+		{ name: t('Bilans notés chez les adversaires', 'Records kept on opponents’ pages'), votes: [votes.seen1, votes.seen2], parts: [record(bout.fighter1_name), record(bout.fighter2_name)] }
 	]);
-	const says: Record<string, string> = { draw: 'nul', no_contest: 'annulé' };
+	const says: Record<string, string> = { draw: t('nul', 'draw'), no_contest: t('annulé', 'no contest') };
 </script>
 
 <div class="corners" aria-hidden="true"></div>
@@ -30,7 +34,7 @@
 				<tr>
 					<td class="left">
 						{#each row.votes as vote, i (i)}
-							{#if vote === 'fighter1'}<b class="mark">{row.parts?.[i] ?? 'gagne'}</b>{/if}
+							{#if vote === 'fighter1'}<b class="mark">{row.parts?.[i] ?? t('gagne', 'wins')}</b>{/if}
 						{/each}
 					</td>
 					<th scope="row">
@@ -38,11 +42,11 @@
 						{#each row.votes as vote, i (i)}
 							{#if vote && says[vote]}<span class="soft">{row.parts?.[i] ?? ''} : {says[vote]}</span>{/if}
 						{/each}
-						{#if row.votes.every((v) => !v)}<span class="soft">ne permet pas de conclure</span>{/if}
+						{#if row.votes.every((v) => !v)}<span class="soft">{t('ne permet pas de conclure', 'inconclusive')}</span>{/if}
 					</th>
 					<td class="right">
 						{#each row.votes as vote, i (i)}
-							{#if vote === 'fighter2'}<b class="mark">{row.parts?.[i] ?? 'gagne'}</b>{/if}
+							{#if vote === 'fighter2'}<b class="mark">{row.parts?.[i] ?? t('gagne', 'wins')}</b>{/if}
 						{/each}
 					</td>
 				</tr>
